@@ -7,7 +7,7 @@ type Row = { key: number; name: string; detail: string; amount: string; unit: st
 export type DraftStart = { title: string; scope: string; exclusions: string; deposit: number; last: string; lines: Omit<Row, "key">[] };
 
 export function DraftForm({ id, start, first, version }: { id: string | null; start: DraftStart; first: string; version: number }) {
-  const [said, action, busy] = useActionState<Said, FormData>(saveQuote.bind(null, id), null);
+  const [said, action, busy] = useActionState<Said, FormData>(saveQuote, null);
   const [rows, setRows] = useState<Row[]>(() => start.lines.map((line, key) => ({ ...line, key }))), [deposit, setDeposit] = useState(String(start.deposit)), count = useRef(rows.length);
   const change = (key: number, part: Partial<Row>) => setRows((all) => all.map((row) => (row.key === key ? { ...row, ...part } : row)));
   const add = (optional: boolean) => setRows((all) => [...all, { key: count.current++, name: "", detail: "", amount: "1", unit: "piece", price: "", optional }]);
@@ -16,6 +16,8 @@ export function DraftForm({ id, start, first, version }: { id: string | null; st
   const sum = totals(lines, [], Number(deposit) || 0);
   return <form action={action} className="draft">
     <input type="hidden" name="lines" value={JSON.stringify(rows.map(({ key, ...row }) => { void key; return row; }))} />
+    <noscript><p className="problem">Writing a quote needs JavaScript. Your customer’s page works without it.</p></noscript>
+    {id && <input type="hidden" name="quote" value={id} />}
     {id ? <input type="hidden" name="title" value={start.title} /> : <fieldset><legend>Who is it for?</legend>
       <label className="field">Name<input name="name" required maxLength={80} /></label><label className="field">Email<input name="email" type="email" required maxLength={120} /></label>
       <label className="field">Phone<input name="phone" type="tel" maxLength={30} /></label><label className="field">Address of the house<input name="address" maxLength={160} /></label>

@@ -16,52 +16,49 @@ const GONE: Said = { ok: false, message: "This quote doesn’t exist any more." 
 const say = (result: { ok: true } | Refusal, done: string): Said => { refresh(); return result.ok ? { ok: true, message: done } : { ok: false, message: result.message }; };
 
 /** Every action looks the quote up in the visitor's own workspace first. */
-const mine = (id: string) => ownerQuote(z.string().max(60).parse(id));
+// The forms name their quote in a hidden field. Never use action.bind() in a component instead: without JavaScript, React then
+// makes a new promise on every try to draw the answer, and the server never stops trying.
+const mine = (form: FormData) => ownerQuote(z.string().max(60).parse(form.get("quote")));
 
-export async function sendReminder(id: string, _: Said): Promise<Said> {
-  void _;
-  const quote = await mine(id);
+export async function sendReminder(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   return quote ? say(remind(db(), quote.id, new Date()), "Reminder sent. In the demo it stays here.") : GONE;
 }
-export async function reply(id: string, _: Said, form: FormData): Promise<Said> {
-  const quote = await mine(id);
+export async function reply(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   return quote ? say(answer(db(), quote.id, String(form.get("body") ?? ""), new Date()), "Answer sent.") : GONE;
 }
-export async function setStart(id: string, _: Said, form: FormData): Promise<Said> {
-  const quote = await mine(id);
+export async function setStart(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   return quote ? say(schedule(db(), quote.id, String(form.get("date") ?? ""), new Date()), "The job is scheduled.") : GONE;
 }
-export async function close(id: string, _: Said): Promise<Said> {
-  void _;
-  const quote = await mine(id);
+export async function close(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   return quote ? say(closeQuote(db(), quote.id, new Date()), "Closed.") : GONE;
 }
-export async function send(id: string, _: Said): Promise<Said> {
-  void _;
-  const quote = await mine(id);
+export async function send(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   return quote ? say(sendDraft(db(), quote.id, new Date()), "Sent. Make a link for the customer.") : GONE;
 }
-export async function refund(id: string, paymentId: string, _: Said, form: FormData): Promise<Said> {
-  const quote = await mine(id);
+export async function refund(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   if (!quote) return GONE;
   const cents = hundredths(String(form.get("amount") ?? ""));
   if (!cents) return { ok: false, message: "Write an amount such as 250 or 99.50." };
-  return say(await askRefund(db(), quote.id, z.string().max(60).parse(paymentId), cents, provider(), new Date()), "Asked for. It counts once the payment company confirms it.");
+  return say(await askRefund(db(), quote.id, z.string().max(60).parse(form.get("payment")), cents, provider(), new Date()), "Asked for. It counts once the payment company confirms it.");
 }
 
 export type NewLink = { url: string } | { problem: string } | null;
 /** The link is shown this one time. Only its hash is stored. */
-export async function newLink(id: string, _: NewLink): Promise<NewLink> {
-  void _;
-  const quote = await mine(id);
+export async function newLink(_: NewLink, form: FormData): Promise<NewLink> {
+  const quote = await mine(form);
   if (!quote || !currentVersion(db(), quote.id)) return { problem: "Send the quote first." };
   const token = makeLink(db(), quote.id, new Date());
   refresh();
   return { url: `${siteUrl()}/q/${token}` };
 }
-export async function endLinks(id: string, _: Said): Promise<Said> {
-  void _;
-  const quote = await mine(id);
+export async function endLinks(_: Said, form: FormData): Promise<Said> {
+  const quote = await mine(form);
   if (!quote) return GONE;
   stopLinks(db(), quote.id, new Date());
   refresh();
@@ -76,9 +73,9 @@ const Draft = z.object({
 });
 const WHERE: Record<string, string> = { title: "The title is missing.", scope: "Describe the work in a sentence or two.", deposit: "The deposit is a whole number from 5 to 100 percent.", last: "Choose the last day.", name: "The customer’s name is missing.", email: "This email address isn’t complete." };
 
-export async function saveQuote(id: string | null, _: Said, form: FormData): Promise<Said> {
-  const workspace = await ownerWorkspace(), quote = id ? await mine(id) : undefined;
-  if (id && !quote) return GONE;
+export async function saveQuote(_: Said, form: FormData): Promise<Said> {
+  const workspace = await ownerWorkspace(), exists = form.has("quote"), quote = exists ? await mine(form) : undefined;
+  if (exists && !quote) return GONE;
   let lines: unknown;
   try { lines = JSON.parse(String(form.get("lines"))); } catch { return { ok: false, message: "The lines couldn’t be read. Load the page again." }; }
   const parsed = Draft.safeParse({ ...Object.fromEntries([...form].filter(([, value]) => typeof value === "string")), lines });

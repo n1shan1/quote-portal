@@ -20,6 +20,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   headers: async () => [
     {
       source: "/:path*",
@@ -31,10 +32,11 @@ const nextConfig: NextConfig = {
         { key: "Strict-Transport-Security", value: "max-age=31536000" },
       ],
     },
-    // A private link must not travel on in a referrer or end up in a search engine.
+    // A private link must not travel to another site in a referrer, or end up in a search engine.
+    // Not "no-referrer": with that, browsers also hide where a form comes from, and Next.js then refuses the forms of visitors without JavaScript.
     ...["/q/:path*", "/owner/:path*", "/checkout/:path*", "/try", "/paid"].map((source) => ({
       source,
-      headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      headers: [{ key: "Referrer-Policy", value: "same-origin" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }],
     })),
   ],
 };

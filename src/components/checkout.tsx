@@ -10,7 +10,7 @@ const WAYS = [["normal", "Right away", "The usual case."], ["late", "Eight secon
 const digits = (text: string) => text.replace(/\D/g, "").slice(0, 16);
 
 export function Checkout({ id, title, cents, cancelUrl, successUrl, done }: { id: string; title: string; cents: number; cancelUrl: string; successUrl: string; done: boolean }) {
-  const [problem, action, busy] = useActionState(payNow.bind(null, id), null);
+  const [problem, action, busy] = useActionState(payNow, null);
   const [number, setNumber] = useState<string>(CARDS[0][1]), [mistake, setMistake] = useState("");
   const card = CARDS.find(([, text]) => digits(text) === digits(number))?.[0];
   if (done) return <main className="checkout"><div className="checkout-box"><h1>This deposit is paid</h1><a className="button" href={successUrl}>Back to your quote</a></div></main>;
@@ -21,6 +21,7 @@ export function Checkout({ id, title, cents, cancelUrl, successUrl, done }: { id
       event.preventDefault();
       setMistake("Only the test cards below work here. Never type a real card number into this page.");
     }}>
+      <input type="hidden" name="session" value={id} />
       <div><h1 className="display">{shortMoney(cents)}</h1><p>{title}</p></div>
       {/* No name, so a browser never sends this field, not even without JavaScript. */}
       <label className="field js">Card number<input inputMode="numeric" autoComplete="off" value={number} onChange={(event) => { setNumber(digits(event.target.value).replace(/(.{4})(?=.)/g, "$1 ")); setMistake(""); }} aria-invalid={mistake ? true : undefined} aria-describedby="card-note" /></label>

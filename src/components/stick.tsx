@@ -26,11 +26,13 @@ export type StickProps = {
   /** Draws the grain. The fingerprint of the agreement, once there is one. */
   seed: string;
   /** What is written on the wood of both halves. */
-  script?: string; label?: string; className?: string; style?: CSSProperties;
+  script?: string;
+  /** Room on the right of the writing, for a stick that runs off the screen. */
+  inset?: number; label?: string; className?: string; style?: CSSProperties;
 };
 
 /** The tally stick, whole or split. A picture only: the amount always stands beside it as text. */
-export const Stick = memo(function Stick({ cents, split = false, length = 1200, seed, script, label, className = "", style }: StickProps) {
+export const Stick = memo(function Stick({ cents, split = false, length = 1200, seed, script, inset = 22, label, className = "", style }: StickProps) {
   const cuts = notches(cents, length - START - 40), lines = grain(seed, length - BARK, TOP, 8), end = length;
   const id = `g${seed.replace(/[^a-z0-9]/gi, "").slice(0, 12)}${length}`;
   const half = (name: "stock" | "foil", from: number, left: number) => <>
@@ -38,7 +40,7 @@ export const Stick = memo(function Stick({ cents, split = false, length = 1200, 
     <rect x={left} y={from + HALF - 1} width={end - left} height={EDGE + 1} fill={name === "stock" ? "var(--wood-raw)" : "var(--wood-edge)"} />
     <path d={`M${left} ${from}H${end - (name === "stock" ? 9 : 0)}L${end} ${from + (name === "stock" ? 10 : 0)}V${from + HALF}H${left}Z`} fill="var(--wood)" />
     <g clipPath={`url(#${id}${name})`} fill="none" stroke="#c38a45" strokeWidth="1.7" opacity=".5">{lines.map((d) => <path key={d} d={d} transform={`translate(${BARK} 0)`} />)}</g>
-    {script && <text className="script" x={end - 22} y={from + HALF + 26} textAnchor="end">{script}</text>}
+    {script && <text className="script" x={end - inset} y={from + HALF + 26} textAnchor="end">{script}</text>}
     {cuts.map((notch, at) => <Cut key={notch.key} notch={notch} from={from} at={at} front={name === "foil"} />)}
   </>;
   return <svg className={`stick ${className}`} viewBox={`0 -8 ${length + 8} ${TOP + EDGE + 18}`} data-split={split || undefined} style={style} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>

@@ -145,11 +145,11 @@ const Row = ({ line, mark }: { line: Line; mark?: string }) => <li>
 </li>;
 
 function AcceptForm({ token, versionId, total, sentence }: { token: string; versionId: string; total: number; sentence: string }) {
-  const [state, action, busy] = useActionState<AcceptState, FormData>(acceptQuote.bind(null, token, versionId), null);
+  const [state, action, busy] = useActionState<AcceptState, FormData>(acceptQuote, null);
   return <section id="accept" className="accept">
     <h2>Accept the quote</h2>
     <form action={action} id="accept-form">
-      <input type="hidden" name="shown" value={total} />
+      <input type="hidden" name="token" value={token} /><input type="hidden" name="version" value={versionId} /><input type="hidden" name="shown" value={total} />
       <label className="field">Your full name<input name="name" autoComplete="name" maxLength={80} required defaultValue={state?.name} key={state?.name} aria-invalid={state?.reason === "name" || undefined} /></label>
       <label className="agree"><input type="checkbox" name="agree" value="yes" required /><span className="tick" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M3 0L14 22L25 0Z" fill="var(--dye)" /><path d="M3 0L14 22V0Z" fill="var(--dye-dark)" /></svg></span><span>{sentence}</span></label>
       <p className="problem" role="alert">{state?.message}</p>
@@ -160,7 +160,7 @@ function AcceptForm({ token, versionId, total, sentence }: { token: string; vers
 }
 
 function Status({ token, accepted, payment, startsOn, jobCancelled, simulated }: SheetData & { accepted: NonNullable<SheetData["accepted"]> }) {
-  const [problem, pay, busy] = useActionState(payDeposit.bind(null, token), null);
+  const [problem, pay, busy] = useActionState(payDeposit, null);
   const signed = `Accepted by ${accepted.name} on ${showDay(accepted.at)}.`;
   if (payment.status === "paid") return <div className="sheet-status" data-status tabIndex={-1}>
     <h2>{jobCancelled ? "Your deposit went back" : startsOn ? `We start on ${showShortDay(`${startsOn}T12:00:00Z`)}` : "Deposit paid"}</h2>
@@ -179,20 +179,21 @@ function Status({ token, accepted, payment, startsOn, jobCancelled, simulated }:
   return <div className="sheet-status" data-status tabIndex={-1}>
     <h2>{payment.failure ? "The deposit didn’t go through" : "Accepted. One step left"}</h2>
     <p>{payment.failure ? `${payment.failure} Nothing was charged. You can try another card.` : payment.back ? "You left the payment page. Nothing was charged." : "Pay the deposit, and your job can be planned."}</p>
-    <form action={pay}><button className="button red" disabled={busy}>{busy ? "Opening the payment page" : `Pay the ${shortMoney(accepted.deposit)} deposit`}</button></form>
+    <form action={pay}><input type="hidden" name="token" value={token} /><button className="button red" disabled={busy}>{busy ? "Opening the payment page" : `Pay the ${shortMoney(accepted.deposit)} deposit`}</button></form>
     <p className="problem" role="alert">{problem}</p>
     <p className="small">{simulated ? "A simulated payment page follows. No real money moves." : "Stripe’s payment page follows, in test mode."} {signed}</p>
   </div>;
 }
 
 function Ask({ token, messages, accepted, customer }: { token: string; messages: Message[]; accepted: boolean; customer: string }) {
-  const [state, action, busy] = useActionState<AskState, FormData>(sendMessage.bind(null, token), null);
+  const [state, action, busy] = useActionState<AskState, FormData>(sendMessage, null);
   return <section id="ask">
     <h2>Ask us anything</h2>
     {messages.length > 0 && <ol className="thread">{messages.map((message) => <li key={message.id} data-from={message.sender}>
       <span>{message.sender === "customer" ? customer.split(" ")[0] : COMPANY.name}, <time dateTime={message.at}>{showMoment(message.at)}</time></span><p>{message.body}</p>
     </li>)}</ol>}
     <form action={action} className="ask">
+      <input type="hidden" name="token" value={token} />
       <fieldset><legend className="hidden">What is it about?</legend>
         <label><input type="radio" name="kind" value="question" defaultChecked /><span>A question</span></label>
         <label><input type="radio" name="kind" value="change" /><span>{accepted ? "Something changed" : "Change the quote"}</span></label></fieldset>
