@@ -1,0 +1,6 @@
+/data
+/docs/media
+/test-results
+/.next
+/node_modules
+.env*

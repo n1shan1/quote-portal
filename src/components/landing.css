@@ -38,7 +38,8 @@ main > section > h2, main > section > div > h2 { font-size: clamp(2.3rem, 1.4rem
 
 .your-side { background: var(--mist); display: grid; gap: 2.5rem; & > div:first-child { display: grid; gap: 1.25rem; align-content: start; & p { font-size: 1.1875rem; max-width: 32rem; } }
   @media (min-width: 60rem) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; & > div:first-child { position: sticky; top: 4rem; align-self: start; } } }
-.office { min-height: 45rem; align-content: start; display: grid; gap: 0.5rem; & small, & time { font-size: 0.9375rem; color: var(--ink-soft); }
+/* Room for the whole evening, so the page below stays where it is. */
+.office { min-height: 45rem; @media (max-width: 47.99rem) { min-height: 54rem; } align-content: start; display: grid; gap: 0.5rem; & small, & time { font-size: 0.9375rem; color: var(--ink-soft); }
   & .timeline::before { background: var(--wood-edge); }
   & > button { justify-self: start; min-height: 2.75rem; padding: 0.4rem 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; } }
 .office-next { padding: 1.4rem; background: var(--verdigris-light); transition: background-color 420ms ease, color 420ms ease; & h3 { margin: 0.35rem 0 0.5rem; font: 400 clamp(1.7rem, 1.3rem + 1.5vw, 2.4rem)/1.05 var(--display); animation: arrive 420ms var(--ease-out); } & p:first-child { font-weight: 700; }

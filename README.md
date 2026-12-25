@@ -43,7 +43,7 @@ All settings are optional. They are listed in [.env.example](.env.example).
 5. On the owner's page, the next step is now **Schedule the job**. Choose a day, and the customer's page says when you start.
 6. Open **Quotes**. The three customers on top can't wait. Open Simone Laurent, change the quote and send the new version.
 
-Each visitor gets an office of their own with 24 quotes from the last 90 days. It is deleted after a day.
+Each visitor gets an office of their own with 24 quotes from the last 90 days. It is deleted after a day at the latest.
 
 ## How it is built
 
@@ -99,9 +99,9 @@ Not measured or tried: real phones, Safari and Firefox, screen readers by ear, m
 - **No change after acceptance.** Extra work gets a new quote. A client may want change orders instead.
 - **Refunds count once the payment company confirms them.** Until then the page says that the money is on its way back.
 
-## Before it can go online
+## Before real customers can use it
 
-- **The database is a file.** It needs one server with a disk that stays. Hosts that start a new copy for each visit, such as Vercel, lose it. `src/lib/db.ts` is the only file that knows SQLite, but its calls are synchronous. A hosted Postgres would need `await` in every rule, and the triggers in its own dialect.
+- **The database is a file.** The demo on Vercel keeps it on the temporary disk of the server (`DATA_DIR=/tmp/counterfoil`). When Vercel stops that server or starts a second one, demos end early. That is acceptable for invented data and for nothing else. Real use needs one server with a disk that stays. Hosts that start a new copy for each visit, such as Vercel, lose it. `src/lib/db.ts` is the only file that knows SQLite, but its calls are synchronous. A hosted Postgres would need `await` in every rule, and the triggers in its own dialect.
 - **There is no login.** The owner's cookie stands where a login belongs (`src/lib/session.ts`).
 - **Stripe has to be tried.** Put a test key and a webhook secret into the environment, point Stripe to `/api/stripe/webhook`, and go through paid, declined, late and refunded. Live keys are refused by the code.
 - **The limit on new demos goes by address.** Behind a proxy, `CLIENT_IP_HEADER` must name the header that the proxy sets. Without one, all visitors share the limit of 20 an hour.

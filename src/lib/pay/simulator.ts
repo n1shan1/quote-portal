@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { connection, type Db } from "../db";
 import { siteUrl } from "../site";
@@ -63,10 +64,15 @@ export function simulated(db: Db, deliver: (event: SimEvent) => Promise<unknown>
       const { id } = db.one<{ id: string }>("SELECT id FROM refund WHERE request = ?", refundId)!;
       const object = { id, object: "refund", amount: cents, currency: "usd", payment_intent: chargeRef, metadata: { payment_id: paymentId, refund_id: refundId } };
       const now = new Date();
-      void deliver(event("refund.created", { ...object, status: "pending" }, now)).then(() => deliver(event("refund.updated", { ...object, status: "succeeded" }, now)));
+      afterAnswer(() => deliver(event("refund.created", { ...object, status: "pending" }, now)).then(() => deliver(event("refund.updated", { ...object, status: "succeeded" }, now))));
       return { id };
     },
   };
+}
+
+/** Work that goes on after the visitor has the answer. Hosts such as Vercel stop a server at that point, unless they are told about it. */
+function afterAnswer(work: () => Promise<unknown>) {
+  try { after(work); } catch { void work(); } // Outside of a request, as in the unit tests, there is nothing to wait for.
 }
 
 export type PayResult = { ok: true; to: string } | { ok: false; message: string; gone?: true };
@@ -84,7 +90,7 @@ export async function pay(db: Db, id: string, card: Card, delivery: Delivery, no
   }
   if (!db.run("UPDATE session SET status = 'complete' WHERE id = ? AND status = 'open'", id)) return { ok: true, to: session.successUrl };
   const paid = event("checkout.session.completed", sessionObject({ ...session, status: "complete" }, true), now);
-  if (delivery === "late") setTimeout(() => void deliver(paid), Number(process.env.SIMULATOR_LATE_MS) || 8000);
+  if (delivery === "late") afterAnswer(() => new Promise((done) => setTimeout(done, Number(process.env.SIMULATOR_LATE_MS) || 8000)).then(() => deliver(paid)));
   else await deliver(paid);
   if (delivery === "twice") await deliver(paid);
   return { ok: true, to: session.successUrl };
