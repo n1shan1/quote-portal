@@ -99,9 +99,9 @@ Not measured or tried: real phones, Safari and Firefox, screen readers by ear, m
 - **No change after acceptance.** Extra work gets a new quote. A client may want change orders instead.
 - **Refunds count once the payment company confirms them.** Until then the page says that the money is on its way back.
 
-## Before real customers can use it
+## Before it can go online
 
-- **The database is a file.** The demo on Vercel keeps it on the temporary disk of the server (`DATA_DIR=/tmp/counterfoil`). When Vercel stops that server or starts a second one, demos end early. That is acceptable for invented data and for nothing else. Real use needs one server with a disk that stays. Hosts that start a new copy for each visit, such as Vercel, lose it. `src/lib/db.ts` is the only file that knows SQLite, but its calls are synchronous. A hosted Postgres would need `await` in every rule, and the triggers in its own dialect.
+- **The database is a file.** On Vercel it does not work, not even for a demo: pages and route handlers run as separate functions with a temporary disk each, so a quote made by one can't be found by the other. Tried on 25 December 2026. It needs one server with a disk that stays. Hosts that start a new copy for each visit, such as Vercel, lose it. `src/lib/db.ts` is the only file that knows SQLite, but its calls are synchronous. A hosted Postgres would need `await` in every rule, and the triggers in its own dialect.
 - **There is no login.** The owner's cookie stands where a login belongs (`src/lib/session.ts`).
 - **Stripe has to be tried.** Put a test key and a webhook secret into the environment, point Stripe to `/api/stripe/webhook`, and go through paid, declined, late and refunded. Live keys are refused by the code.
 - **The limit on new demos goes by address.** Behind a proxy, `CLIENT_IP_HEADER` must name the header that the proxy sets. Without one, all visitors share the limit of 20 an hour.
