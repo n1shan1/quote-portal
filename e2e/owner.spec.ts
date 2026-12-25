@@ -92,11 +92,16 @@ test("a refund: asked for, confirmed, shown to both sides", async ({ page }) => 
 
 test("both sides next to each other", async ({ page }, { project }) => {
   test.skip(project.name === "phone", "offered on wide screens only");
+  // The demo bar must not even be in what the server sends: it would flash.
+  const framed: Promise<boolean>[] = [];
+  page.on("response", (answer) => { if (answer.request().resourceType() === "document" && answer.frame() !== page.mainFrame()) framed.push(answer.text().then((text) => text.includes('class="demo-bar"'), () => false)); });
   await start(page, "both");
   const phone = page.frameLocator(".try-phone iframe"), office = page.frameLocator(".try-office iframe");
   await expect(phone.getByRole("heading", { name: "New roof on the house" })).toBeVisible();
   await expect(phone.locator(".demo-bar")).toHaveCount(0);
   await expect(office.getByText("Dana opened the quote", { exact: true })).toBeVisible();
+  expect(framed.length).toBeGreaterThanOrEqual(2);
+  expect(await Promise.all(framed)).not.toContain(true);
   await phone.getByText("Gutter guards").click();
   await expect(office.getByText("Gutter guards, now $16,155")).toBeVisible();
   await page.getByRole("button", { name: "Start again" }).click();

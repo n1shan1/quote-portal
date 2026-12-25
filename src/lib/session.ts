@@ -25,3 +25,6 @@ export async function ownerQuote(id: string): Promise<Quote | undefined> {
 
 /** For limits only. The last entry is the one our own proxy added, a visitor can invent the others. */
 export const visitorAddress = async () => (await headers()).get(process.env.CLIENT_IP_HEADER || "x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
+
+/** Inside the page that shows both sides. Known before anything is drawn, so the demo bar never flashes there. */
+export const inFrame = async () => (await headers()).get("sec-fetch-dest") === "iframe";

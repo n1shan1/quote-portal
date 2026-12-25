@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { customerPulse, factsOf } from "@/lib/owner";
 import { paymentsOf, usesStripe } from "@/lib/pay";
 import { currentVersion, findQuote, messagesOf, openLink } from "@/lib/quotes";
-import { visitorWorkspace } from "@/lib/session";
+import { inFrame, visitorWorkspace } from "@/lib/session";
 
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ from?: string }> };
 
@@ -29,7 +29,7 @@ export default async function QuotePage({ params, searchParams }: Props) {
   const accepted = acceptanceOf(db(), quote.id), last = paymentsOf(db(), quote.id).find((payment) => !payment.extra);
   const workspace = await visitorWorkspace();
   return <>
-    {workspace?.id === quote.workspaceId && <DemoBar side="customer" quoteId={quote.id} />}
+    {workspace?.id === quote.workspaceId && !(await inFrame()) && <DemoBar side="customer" quoteId={quote.id} />}
     <Sheet
       key={version.id} token={token} pulse={`${version.id}/${customerPulse(db(), quote.id)}`}
       quote={{ number: quote.number, title: quote.title, customer: quote.customer.name, address: quote.customer.address }}

@@ -13,7 +13,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "next build && playwright test"
+    "test:e2e": "next build && playwright test",
+    "pictures": "node tools/pictures.mjs",
+    "record": "node tools/record.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

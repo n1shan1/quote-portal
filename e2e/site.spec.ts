@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { accept, complaints, customer, overflow, pay, place, start } from "./kit";
+import { accept, amount, complaints, customer, overflow, pay, place, start, tap } from "./kit";
 
 const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().filter((one) => one.effect?.getTiming().iterations !== Infinity).map((one) => one.finished.catch(() => null))));
 async function clean(page: Page, name: string) {
@@ -167,6 +167,26 @@ test.describe("the first page", () => {
     await page.goto("/?ended=1#try");
     await expect(page.getByText("This demo has ended.")).toBeInViewport();
   });
+});
+
+test("on a slow computer everything still ends where it should", async ({ page }) => {
+  test.slow();
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Put the halves together" })).toBeVisible();
+  await page.getByRole("button", { name: "Put the halves together" }).click();
+  await expect(page.getByText("They fit. This is the same deal.")).toBeVisible();
+  const office = page.locator(".office");
+  await office.evaluate((box) => scrollTo(0, scrollY + box.getBoundingClientRect().top - 120));
+  await expect(office.locator(".timeline li")).toHaveCount(5, { timeout: 20_000 });
+  await customer(page);
+  await tap(page, "Gutter guards");
+  await expect(amount(page)).toContainText("$16,155");
+  await accept(page);
+  await settled(page);
+  const apart = await page.locator(".sheet-stick .foil").evaluate((half) => new DOMMatrix(getComputedStyle(half).transform).f);
+  expect(apart).toBeGreaterThan(20);
 });
 
 test.describe("less motion", () => {

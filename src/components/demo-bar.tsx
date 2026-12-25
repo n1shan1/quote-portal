@@ -9,7 +9,7 @@ export function DemoBar({ side, quoteId }: { side: "customer" | "owner"; quoteId
   if (framed) return null;
   return <aside className="demo-bar" aria-label="Demo">
     <p><strong>Demo:</strong> you are the {side}</p>
-    {side === "customer" ? <a href={quoteId ? `/owner/quotes/${quoteId}` : "/owner"}>See the owner’s side</a>
+    {side === "customer" ? <a href={quoteId ? `/owner/quotes/${quoteId}` : "/owner"}>Owner’s side</a>
       : <form action="/demo" method="post"><input type="hidden" name="as" value="customer" /><button>Be the customer</button></form>}
   </aside>;
 }

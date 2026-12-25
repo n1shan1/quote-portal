@@ -23,7 +23,7 @@ export async function start(page: Page, as: "customer" | "owner" | "both") {
 /** A customer's quote page, with its link and the quote's id. */
 export async function customer(page: Page) {
   const path = await start(page, "customer");
-  const id = (await page.getByRole("link", { name: "See the owner’s side" }).getAttribute("href"))!.split("/").at(-1)!;
+  const id = (await page.getByRole("link", { name: "Owner’s side" }).getAttribute("href"))!.split("/").at(-1)!;
   return { path, id };
 }
 
