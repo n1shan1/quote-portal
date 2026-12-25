@@ -4,7 +4,7 @@
 
 Counterfoil turns a roofing quote into a private page. The customer picks options, accepts with their name and pays the deposit. The owner sees what to do next.
 
-[Live demo: TODO, not online yet] | [46-second video](media/demo.webm) | [Source code: TODO, not published yet]
+[Live demo](https://counterfoil-quotes.vercel.app) | [46-second video](media/demo.webm) | Source code: private, on request
 
 ![The customer has accepted on the phone, and the owner's page shows it](media/desktop-both-sides.webp)
 
@@ -41,19 +41,19 @@ A browser test without JavaScript stopped the whole server. When a form was refu
 
 | Check | Result | How it was tested |
 |---|---|---|
-| Rules | 122 unit tests pass | Node 26, 25 December 2026 |
+| Rules | 124 unit tests pass, on SQLite and on Postgres | Node 26, 25 December 2026 |
 | Whole journeys | 70 browser tests pass | Chrome, 360 to 1440 px, with axe |
 | Largest paint | 0.8 s | Simulated phone, local server, middle of 3 runs |
 
 ## What a client version would add
 
 - Stripe, tried from end to end
-- A login, and a hosted database
+- A login
 - Wording for signatures that a lawyer has checked
 
 ## Built with
 
-Next.js, React, TypeScript, SQLite, Zod, Playwright
+Next.js, React, TypeScript, Postgres, SQLite, Zod, Playwright
 
 ## Need something similar?
 
