@@ -10,7 +10,7 @@ import { consentText } from "./words";
 export type Acceptance = { id: string; quoteId: string; versionId: string; name: string; consent: string; acceptedAt: string; totalCents: number; depositCents: number; record: string; fingerprint: string };
 
 export const acceptanceOf = (db: Db, quoteId: string) => db.one<Acceptance>(
-  `SELECT id, quote_id AS quoteId, version_id AS versionId, name, consent, accepted_at AS acceptedAt, total_cents AS totalCents, deposit_cents AS depositCents, record, fingerprint
+  `SELECT id, quote_id AS "quoteId", version_id AS "versionId", name, consent, accepted_at AS "acceptedAt", total_cents AS "totalCents", deposit_cents AS "depositCents", record, fingerprint
    FROM acceptance WHERE quote_id = ?`, quoteId);
 
 /** Everything both sides agreed on, always written in the same order. Its hash is the fingerprint on both copies. */
@@ -34,14 +34,14 @@ export type AcceptInput = { token: string; versionId: string; chosen: string[]; 
  * Locks the version the customer read, at the price of the saved lines.
  * `shownTotal` is what their screen said. It can only stop the acceptance, never set a price.
  */
-export function accept(db: Db, input: AcceptInput, now: Date): { ok: true; acceptance: Acceptance } | Refusal {
-  return db.tx(() => {
+export async function accept(db: Db, input: AcceptInput, now: Date): Promise<{ ok: true; acceptance: Acceptance } | Refusal> {
+  return await db.tx(async (db) => {
     const name = input.name.trim().replace(/\s+/g, " ");
-    const offer = openOffer(db, input.token, input.versionId, now);
+    const offer = await openOffer(db, input.token, input.versionId, now);
     if (!offer.ok) {
       // A second press of the same button finds its own acceptance and is no error.
-      const link = openLink(db, input.token, now);
-      const done = offer.reason === "accepted" && link.ok ? acceptanceOf(db, link.quoteId) : undefined;
+      const link = await openLink(db, input.token, now);
+      const done = offer.reason === "accepted" && link.ok ? await acceptanceOf(db, link.quoteId) : undefined;
       return done && done.name === name && done.totalCents === input.shownTotal ? { ok: true, acceptance: done } : offer;
     }
     const { quote, version } = offer;
@@ -54,20 +54,20 @@ export function accept(db: Db, input: AcceptInput, now: Date): { ok: true; accep
 
     const at = now.toISOString(), consent = consentText(quote.number, version.number, sum.total, sum.deposit);
     const record = recordOf(quote, version, chosen, { name, consent, at });
-    saveChoice(db, version, chosen);
-    db.run("UPDATE version SET state = 'accepted' WHERE id = ?", version.id);
-    db.run("DELETE FROM version WHERE quote_id = ? AND state = 'draft'", quote.id);
-    db.run("INSERT INTO acceptance (id, quote_id, version_id, name, consent, accepted_at, total_cents, deposit_cents, record, fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    await saveChoice(db, version, chosen);
+    await db.run("UPDATE version SET state = 'accepted' WHERE id = ?", version.id);
+    await db.run("DELETE FROM version WHERE quote_id = ? AND state = 'draft'", quote.id);
+    await db.run("INSERT INTO acceptance (id, quote_id, version_id, name, consent, accepted_at, total_cents, deposit_cents, record, fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       newId(), quote.id, version.id, name, consent, at, sum.total, sum.deposit, record, fingerprintOf(record));
-    db.run("UPDATE link SET ends_at = ? WHERE quote_id = ? AND stopped_at IS NULL", addDays(now, ACCEPTED_LINK_DAYS).toISOString(), quote.id);
-    note(db, quote.id, "accepted", "customer", { version: version.number, total: sum.total, name }, now);
-    return { ok: true, acceptance: acceptanceOf(db, quote.id)! };
+    await db.run("UPDATE link SET ends_at = ? WHERE quote_id = ? AND stopped_at IS NULL", addDays(now, ACCEPTED_LINK_DAYS).toISOString(), quote.id);
+    await note(db, quote.id, "accepted", "customer", { version: version.number, total: sum.total, name }, now);
+    return { ok: true, acceptance: (await acceptanceOf(db, quote.id))! };
   });
 }
 
 /** Recomputes the fingerprint from the locked rows. False means that somebody changed the database by hand. */
-export function matches(db: Db, quoteId: string): boolean {
-  const kept = acceptanceOf(db, quoteId), quote = findQuote(db, quoteId), version = currentVersion(db, quoteId);
+export async function matches(db: Db, quoteId: string): Promise<boolean> {
+  const kept = await acceptanceOf(db, quoteId), quote = await findQuote(db, quoteId), version = await currentVersion(db, quoteId);
   if (!kept || !quote || !version) return false;
   const saved = JSON.parse(kept.record) as { customer: string; address: string; title: string };
   const now = recordOf({ ...quote, title: saved.title, customer: { ...quote.customer, name: saved.customer, address: saved.address } }, version, version.chosen, { name: kept.name, consent: kept.consent, at: kept.acceptedAt });

@@ -1,4 +1,9 @@
-import { open } from "@/lib/db";
+import { randomUUID } from "node:crypto";
+import { afterAll } from "vitest";
+import type { Db } from "@/lib/db";
+import { openFile } from "@/lib/db-file";
+import { openPostgres } from "@/lib/db-postgres";
+import { SCHEMA, type Schema } from "@/lib/schema";
 import { totals } from "@/lib/money";
 import { createQuote, currentVersion, makeLink, saveDraft, sendDraft, type VersionInput } from "@/lib/quotes";
 import { addDays } from "@/lib/time";
@@ -17,20 +22,35 @@ export const DRAFT: VersionInput = {
   ],
 };
 
-export function office(path = ":memory:") {
-  const db = open(path), workspaceId = newId();
-  db.run("INSERT INTO workspace (id, owner_hash, visitor, created_at, ends_at) VALUES (?, ?, 'test', ?, ?)", workspaceId, hashToken(newToken()), NOW.toISOString(), addDays(NOW, 400).toISOString());
+/** With TEST_DATABASE_URL, every test runs on Postgres instead of a file. Each database of a test is a schema of its own. */
+export const POSTGRES = process.env.TEST_DATABASE_URL;
+if (POSTGRES && !new URL(POSTGRES).pathname.includes("test")) throw new Error("TEST_DATABASE_URL must lead to a database with \"test\" in its name, because the tests delete what they find.");
+const opened: { db: Db; name?: string }[] = [];
+export function openTest(schema: Schema = SCHEMA, place?: string): Db {
+  const name = POSTGRES ? place ?? `t_${randomUUID().replaceAll("-", "")}` : undefined;
+  const db = name ? openPostgres(POSTGRES!, name, schema) : openFile(place ?? ":memory:", schema);
+  opened.push({ db, name });
+  return db;
+}
+afterAll(async () => {
+  for (const name of new Set(opened.map((one) => one.name))) if (name) await opened.find((one) => one.name === name)!.db.run(`DROP SCHEMA ${name} CASCADE`);
+  await Promise.all(opened.splice(0).map(({ db }) => db.close()));
+}, 60_000);
+
+export async function office(db = openTest()) {
+  const workspaceId = newId();
+  await db.run("INSERT INTO workspace (id, owner_hash, visitor, created_at, ends_at) VALUES (?, ?, 'test', ?, ?)", workspaceId, hashToken(newToken()), NOW.toISOString(), addDays(NOW, 400).toISOString());
   return { db, workspaceId };
 }
 
 /** A sent quote with a link, as a customer gets it. */
-export function sentQuote(input: Partial<VersionInput> = {}, home = office()) {
-  const { db, workspaceId } = home;
-  const quoteId = createQuote(db, workspaceId, { name: "Dana Whitfield", email: "dana@example.com", phone: "(614) 555-0118", address: "418 Larkspur Court" }, "New roof", NOW);
-  saveDraft(db, quoteId, { ...DRAFT, ...input }, NOW);
-  const sent = sendDraft(db, quoteId, NOW);
+export async function sentQuote(input: Partial<VersionInput> = {}, home?: Awaited<ReturnType<typeof office>>) {
+  const { db, workspaceId } = home ?? await office();
+  const quoteId = await createQuote(db, workspaceId, { name: "Dana Whitfield", email: "dana@example.com", phone: "(614) 555-0118", address: "418 Larkspur Court" }, "New roof", NOW);
+  await saveDraft(db, quoteId, { ...DRAFT, ...input }, NOW);
+  const sent = await sendDraft(db, quoteId, NOW);
   if (!sent.ok) throw new Error(sent.message);
-  const token = makeLink(db, quoteId, NOW), version = currentVersion(db, quoteId)!;
+  const token = await makeLink(db, quoteId, NOW), version = (await currentVersion(db, quoteId))!;
   const [guards, skylight] = version.lines.filter((line) => line.optional).map((line) => line.id);
   const price = (...chosen: string[]) => totals(version.lines, chosen, version.depositPercent).total;
   return { db, workspaceId, quoteId, token, version, guards, skylight, price };

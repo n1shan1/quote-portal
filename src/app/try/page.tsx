@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Both sides at once", robots: { index
 
 /** The customer's phone and the owner's page next to each other, both of them the real pages. */
 export default async function TryPage() {
-  const token = (await cookies()).get(BACK)?.value ?? "", link = openLink(db(), token, new Date());
+  const token = (await cookies()).get(BACK)?.value ?? "", link = await openLink(db(), token, new Date());
   if (!link.ok || !(await ownerQuote(link.quoteId))) redirect("/?ended=1#try");
   return <main className="try">
     <header><Link href="/"><strong>Counterfoil</strong></Link><p>Do something on the phone, and watch the owner’s page.</p>

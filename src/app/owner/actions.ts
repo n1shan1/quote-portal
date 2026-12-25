@@ -22,23 +22,23 @@ const mine = (form: FormData) => ownerQuote(z.string().max(60).parse(form.get("q
 
 export async function sendReminder(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
-  return quote ? say(remind(db(), quote.id, new Date()), "Reminder sent. In the demo it stays here.") : GONE;
+  return quote ? say(await remind(db(), quote.id, new Date()), "Reminder sent. In the demo it stays here.") : GONE;
 }
 export async function reply(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
-  return quote ? say(answer(db(), quote.id, String(form.get("body") ?? ""), new Date()), "Answer sent.") : GONE;
+  return quote ? say(await answer(db(), quote.id, String(form.get("body") ?? ""), new Date()), "Answer sent.") : GONE;
 }
 export async function setStart(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
-  return quote ? say(schedule(db(), quote.id, String(form.get("date") ?? ""), new Date()), "The job is scheduled.") : GONE;
+  return quote ? say(await schedule(db(), quote.id, String(form.get("date") ?? ""), new Date()), "The job is scheduled.") : GONE;
 }
 export async function close(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
-  return quote ? say(closeQuote(db(), quote.id, new Date()), "Closed.") : GONE;
+  return quote ? say(await closeQuote(db(), quote.id, new Date()), "Closed.") : GONE;
 }
 export async function send(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
-  return quote ? say(sendDraft(db(), quote.id, new Date()), "Sent. Make a link for the customer.") : GONE;
+  return quote ? say(await sendDraft(db(), quote.id, new Date()), "Sent. Make a link for the customer.") : GONE;
 }
 export async function refund(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
@@ -52,15 +52,15 @@ export type NewLink = { url: string } | { problem: string } | null;
 /** The link is shown this one time. Only its hash is stored. */
 export async function newLink(_: NewLink, form: FormData): Promise<NewLink> {
   const quote = await mine(form);
-  if (!quote || !currentVersion(db(), quote.id)) return { problem: "Send the quote first." };
-  const token = makeLink(db(), quote.id, new Date());
+  if (!quote || !await currentVersion(db(), quote.id)) return { problem: "Send the quote first." };
+  const token = await makeLink(db(), quote.id, new Date());
   refresh();
   return { url: `${siteUrl()}/q/${token}` };
 }
 export async function endLinks(_: Said, form: FormData): Promise<Said> {
   const quote = await mine(form);
   if (!quote) return GONE;
-  stopLinks(db(), quote.id, new Date());
+  await stopLinks(db(), quote.id, new Date());
   refresh();
   return { ok: true, message: "All links are off. Make a new one when you need it." };
 }
@@ -93,18 +93,18 @@ export async function saveQuote(_: Said, form: FormData): Promise<Said> {
   const now = new Date(), endsAt = endOfDay(input.last);
   if (endsAt <= now) return { ok: false, message: "Choose a last day that is still to come." };
   if (!ready.some((line) => !line.optional && line.unitCents > 0)) return { ok: false, message: "Add at least one line that isn’t optional and has a price." };
-  let target = quote?.id;
-  const problem = db().tx((): Said => {
-    if (target && currentVersion(db(), target)?.state === "accepted") return { ok: false, message: "The customer has accepted this quote, so it can’t change. Write a new quote for extra work." };
+  const saved = await db().tx(async (db): Promise<{ id: string } | NonNullable<Said>> => {
+    let target = quote?.id;
+    if (target && (await currentVersion(db, target))?.state === "accepted") return { ok: false, message: "The customer has accepted this quote, so it can’t change. Write a new quote for extra work." };
     if (!target) {
       if (!input.name || !input.email) return { ok: false, message: WHERE.name };
-      target = createQuote(db(), workspace.id, { name: input.name, email: input.email, phone: input.phone ?? "", address: input.address ?? "" }, input.title, now);
+      target = await createQuote(db, workspace.id, { name: input.name, email: input.email, phone: input.phone ?? "", address: input.address ?? "" }, input.title, now);
     }
-    saveDraft(db(), target, { scope: input.scope, exclusions: input.exclusions.split("\n").map((line) => line.trim()).filter(Boolean), depositPercent: input.deposit, endsAt, lines: ready }, now);
-    if (form.get("then") !== "send") return null;
-    const sent = sendDraft(db(), target, now);
-    return sent.ok ? null : { ok: false, message: sent.message };
+    await saveDraft(db, target, { scope: input.scope, exclusions: input.exclusions.split("\n").map((line) => line.trim()).filter(Boolean), depositPercent: input.deposit, endsAt, lines: ready }, now);
+    if (form.get("then") !== "send") return { id: target };
+    const sent = await sendDraft(db, target, now);
+    return sent.ok ? { id: target } : { ok: false, message: sent.message };
   });
-  if (problem) return problem;
-  redirect(`/owner/quotes/${target}`);
+  if ("ok" in saved) return saved;
+  redirect(`/owner/quotes/${saved.id}`);
 }

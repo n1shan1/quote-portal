@@ -12,10 +12,10 @@ import { NOW, sentQuote } from "./kit";
 const read = (pdf: Uint8Array) => [...Buffer.from(pdf).toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(([, hex]) => Buffer.from(hex, "hex").toString("latin1")).join("\n");
 const keep = (name: string, pdf: Uint8Array) => { if (process.env.KEEP_PDF) { mkdirSync(process.env.KEEP_PDF, { recursive: true }); writeFileSync(`${process.env.KEEP_PDF}/${name}.pdf`, pdf); } };
 
-describe("the signed copy", () => {
-  const quote = sentQuote();
-  accept(quote.db, { token: quote.token, versionId: quote.version.id, chosen: [quote.guards], shownTotal: quote.price(quote.guards), name: "Zoë O’Brien (Whitfield)", agreed: true }, NOW);
-  const found = findQuote(quote.db, quote.quoteId)!, version = currentVersion(quote.db, quote.quoteId)!, acceptance = acceptanceOf(quote.db, quote.quoteId)!;
+describe("the signed copy", async () => {
+  const quote = await sentQuote();
+  await accept(quote.db, { token: quote.token, versionId: quote.version.id, chosen: [quote.guards], shownTotal: quote.price(quote.guards), name: "Zoë O’Brien (Whitfield)", agreed: true }, NOW);
+  const found = (await findQuote(quote.db, quote.quoteId))!, version = (await currentVersion(quote.db, quote.quoteId))!, acceptance = (await acceptanceOf(quote.db, quote.quoteId))!;
   const file = quotePdf(found, version, acceptance), text = read(file);
   test("holds the price, the options, the name, the time and the fingerprint", () => {
     keep("accepted", file);

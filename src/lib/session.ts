@@ -20,7 +20,7 @@ export async function ownerWorkspace() {
 }
 /** Another workspace's quote and one that doesn't exist look the same. */
 export async function ownerQuote(id: string): Promise<Quote | undefined> {
-  return findQuote(db(), id, (await ownerWorkspace()).id);
+  return await findQuote(db(), id, (await ownerWorkspace()).id);
 }
 
 /** For limits only. The last entry is the one our own proxy added, a visitor can invent the others. */

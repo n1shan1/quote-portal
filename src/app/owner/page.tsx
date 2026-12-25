@@ -7,7 +7,7 @@ import { ownerWorkspace } from "@/lib/session";
 import { ago } from "@/lib/time";
 
 export default async function OwnerPage() {
-  const now = new Date(), rows = listQuotes(db(), (await ownerWorkspace()).id, now);
+  const now = new Date(), rows = await listQuotes(db(), (await ownerWorkspace()).id, now);
   const first = rows.filter(({ next }) => next.urgent === 3), then = rows.filter(({ next }) => next.urgent === 1 || next.urgent === 2), rest = rows.filter(({ next }) => next.urgent === 0);
   const waiting = rows.filter(({ stage }) => stage === "sent"), sum = (some: Row[]) => shortMoney(some.reduce((total, row) => total + row.total, 0));
   const ready = rows.filter(({ stage }) => stage === "paid");

@@ -39,7 +39,7 @@ test("a question goes to the owner, and the answer comes back by itself", async 
   await expect(office.getByRole("heading", { name: "Answer the question" })).toBeVisible();
   await office.getByLabel("Your answer").fill("Yes, in the last week of February.");
   await office.getByRole("button", { name: "Send the answer" }).click();
-  await expect(office.locator(".timeline").getByText("You answered")).toBeVisible();
+  await expect(office.locator(".timeline li", { hasText: "Yes, in the last week of February." }).getByText("You answered")).toBeVisible();
   await expect(page.locator(".thread").getByText("Yes, in the last week of February.")).toBeVisible();
 });
 

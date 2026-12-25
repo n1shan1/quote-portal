@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Write a version" };
 export default async function EditPage({ params }: { params: Promise<{ id: string }> }) {
   const quote = await ownerQuote((await params).id);
   if (!quote) notFound();
-  const current = currentVersion(db(), quote.id), draft = draftOf(db(), quote.id), from = draft ?? current;
+  const current = await currentVersion(db(), quote.id), draft = await draftOf(db(), quote.id), from = draft ?? current;
   if (!from || quote.closedAt || current?.state === "accepted") redirect(`/owner/quotes/${quote.id}`);
   const now = new Date(), number = draft?.number ?? from.number + 1, good = new Date(from.endsAt) > now ? from.endsAt : addDays(now, 21);
   return <><p><Link href={`/owner/quotes/${quote.id}`}>Back to {quote.customer.name}</Link></p><h1>Version {number}</h1>

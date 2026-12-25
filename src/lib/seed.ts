@@ -1,4 +1,4 @@
-import type { Db } from "./db";
+import type { Db, Value } from "./db";
 import { accept } from "./accept";
 import { totals } from "./money";
 import { closeQuote, remind, schedule } from "./owner";
@@ -97,64 +97,93 @@ function atWork(at: Date): Date {
   return after < 10 * 3_600_000 ? at : new Date(morning + DAY + (at.getTime() % 3_600_000));
 }
 
+/** The copy goes the way every quote goes, from draft to sent to accepted, because the database accepts no other. */
+export async function copyWorkspace(from: Db, to: Db) {
+  type Row = Record<string, Value>;
+  const read = (table: string, rest = "") => from.all<Row>(`SELECT * FROM ${table} ${rest}`);
+  const write = async (table: string, rows: Row[]) => {
+    if (!rows.length) return;
+    // The database numbers its own rows.
+    const names = Object.keys(rows[0]).filter((name) => name !== "seq"), marks = `(${names.map(() => "?").join(", ")})`;
+    await to.run(`INSERT INTO ${table} (${names.join(", ")}) VALUES ${rows.map(() => marks).join(", ")}`, ...rows.flatMap((row) => names.map((name) => row[name])));
+  };
+  const move = async (state: string, rows: Row[]) => {
+    if (rows.length) await to.run(`UPDATE version SET state = ? WHERE id IN (${rows.map(() => "?").join(", ")})`, state, ...rows.map(({ id }) => id));
+  };
+  for (const table of ["customer", "quote"]) await write(table, await read(table));
+  const versions = await read("version"), lines = await read("line"), choices = await read("choice");
+  for (const number of [...new Set(versions.map((version) => Number(version.number)))].sort((a, b) => a - b)) {
+    const now = versions.filter((version) => version.number === number), of = (rows: Row[]) => rows.filter((row) => now.some(({ id }) => id === row.version_id));
+    await write("version", now.map((version) => ({ ...version, state: "draft" })));
+    await write("line", of(lines));
+    await move("sent", now.filter(({ state }) => state !== "draft"));
+    await write("choice", of(choices));
+    for (const state of ["replaced", "accepted"]) await move(state, now.filter((version) => version.state === state));
+  }
+  for (const table of ["link", "acceptance", "job"]) await write(table, await read(table));
+  await write("payment", await read("payment", "ORDER BY seq"));
+  await write("refund", await read("refund"));
+  for (const table of ["message", "outbox", "activity"]) await write(table, await read(table, "ORDER BY seq"));
+}
+
 /** Fills a new workspace with 90 days of work, through the same functions that visitors use. Returns the quote of the story. */
-export function seed(db: Db, workspaceId: string, now: Date): string {
-  return db.tx(() => {
+export async function seed(db: Db, workspaceId: string, now: Date): Promise<string> {
+  return await db.tx(async (db) => {
     const next = numbers(1826);
-    PEOPLE.forEach(([name, address, title, kind, size, daysAgo, end], index) => {
+    for (const [index, [name, address, title, kind, size, daysAgo, end]] of PEOPLE.entries()) await (async () => {
       const minutes = (n: number) => n * 60_000;
       // Office hours in Ohio, whatever the time is now.
       const start = new Date(Math.min(Date.parse(`${dateOf(addDays(now, -daysAgo))}T14:00:00Z`) + minutes(Math.floor(next() * 300)), now.getTime() - minutes(90 + index)));
       let clock = start.getTime();
       const later = (ms: number) => new Date((clock = Math.max(clock, Math.min(atWork(new Date(clock + ms)).getTime(), now.getTime() - minutes(5)))));
       const customer = { name, address, phone: `(614) 555-01${String(43 + index)}`, email: `${name.toLowerCase().replace(" ", ".")}@example.com` };
-      const id = createQuote(db, workspaceId, customer, title, start, 1024 + index);
+      const id = await createQuote(db, workspaceId, customer, title, start, 1024 + index);
       const good = end === "ending" ? 2 : end === "ended" || end === "closed" ? -daysAgo + 14 : 21 - Math.min(daysAgo, 12);
-      saveDraft(db, id, { ...work(kind, size, next), endsAt: endOfDay(dateOf(addDays(now, good))) }, start);
+      await saveDraft(db, id, { ...work(kind, size, next), endsAt: endOfDay(dateOf(addDays(now, good))) }, start);
       if (end === "draft") return;
-      sendDraft(db, id, later(minutes(25)));
+      await sendDraft(db, id, later(minutes(25)));
       if (end === "unopened") return;
-      const token = makeLink(db, id, later(minutes(1)));
-      countVisit(db, token, later(minutes(40 + Math.floor(next() * 500))));
-      const version = currentVersion(db, id)!, options = version.lines.filter((one) => one.optional).map((one) => one.id);
+      const token = await makeLink(db, id, later(minutes(1)));
+      await countVisit(db, token, later(minutes(40 + Math.floor(next() * 500))));
+      const version = (await currentVersion(db, id))!, options = version.lines.filter((one) => one.optional).map((one) => one.id);
       const chosen = options.filter(() => next() > 0.45);
-      choose(db, token, version.id, chosen, later(minutes(3)));
-      if (end === "question") return void ask(db, token, "question", "Does the price include new insulation, or is that the extra option?", later(DAY / 2));
-      if (end === "change") return void ask(db, token, "change", "Could you leave out the back of the garage? We may take that down next year.", later(DAY / 3));
+      await choose(db, token, version.id, chosen, later(minutes(3)));
+      if (end === "question") return void await ask(db, token, "question", "Does the price include new insulation, or is that the extra option?", later(DAY / 2));
+      if (end === "change") return void await ask(db, token, "change", "Could you leave out the back of the garage? We may take that down next year.", later(DAY / 3));
       if (end === "quiet") return;
-      if (end === "ending") return void remind(db, id, later(4 * DAY));
-      if (end === "ended") return void remind(db, id, later(3 * DAY));
-      if (end === "closed") return void closeQuote(db, id, later(15 * DAY));
+      if (end === "ending") return void await remind(db, id, later(4 * DAY));
+      if (end === "ended") return void await remind(db, id, later(3 * DAY));
+      if (end === "closed") return void await closeQuote(db, id, later(15 * DAY));
 
-      const signed = accept(db, { token, versionId: version.id, chosen, shownTotal: totals(version.lines, chosen, version.depositPercent).total, name, agreed: true }, later(DAY * (0.6 + next() * 2)));
+      const signed = await accept(db, { token, versionId: version.id, chosen, shownTotal: totals(version.lines, chosen, version.depositPercent).total, name, agreed: true }, later(DAY * (0.6 + next() * 2)));
       if (!signed.ok) throw new Error(`The demo data is wrong: ${signed.message}`);
       const { depositCents } = signed.acceptance, payment = newId(), session = `cs_test_demo_${payment}`, intent = `pi_demo_${payment}`;
       if (end === "unpaid") return;
-      db.run("INSERT INTO payment (id, quote_id, amount_cents, currency, status, provider, session_id, session_ends_at, created_at) VALUES (?, ?, ?, 'usd', 'open', 'simulated', ?, ?, ?)",
+      await db.run("INSERT INTO payment (id, quote_id, amount_cents, currency, status, provider, session_id, session_ends_at, created_at) VALUES (?, ?, ?, 'usd', 'open', 'simulated', ?, ?, ?)",
         payment, id, depositCents, session, addDays(new Date(clock), 0.04).toISOString(), later(minutes(4)).toISOString());
-      note(db, id, "pay_started", "customer", { amount: depositCents }, new Date(clock));
-      const event = (type: string, object: Record<string, unknown>) => applyEvent(db, { id: `evt_demo_${newId()}`, type, livemode: false, data: { object } }, later(minutes(2)));
-      if (end === "declined") return void event("payment_intent.payment_failed", { id: intent, metadata: { payment_id: payment }, last_payment_error: { code: "card_declined", decline_code: "insufficient_funds" } });
-      event("checkout.session.completed", { id: session, client_reference_id: payment, payment_status: "paid", amount_total: depositCents, currency: "usd", payment_intent: intent });
+      await note(db, id, "pay_started", "customer", { amount: depositCents }, new Date(clock));
+      const event = async (type: string, object: Record<string, unknown>) => applyEvent(db, { id: `evt_demo_${newId()}`, type, livemode: false, data: { object } }, later(minutes(2)));
+      if (end === "declined") return void await event("payment_intent.payment_failed", { id: intent, metadata: { payment_id: payment }, last_payment_error: { code: "card_declined", decline_code: "insufficient_funds" } });
+      await event("checkout.session.completed", { id: session, client_reference_id: payment, payment_status: "paid", amount_total: depositCents, currency: "usd", payment_intent: intent });
       if (end === "paid") return;
-      const refund = (cents: number) => { note(db, id, "refund_asked", "owner", { amount: cents }, later(3 * DAY)); event("refund.updated", { id: `re_demo_${payment}`, amount: cents, payment_intent: intent, status: "succeeded" }); };
-      if (end === "refunded") return refund(depositCents);
-      schedule(db, id, dateOf(addDays(new Date(clock), 9 + Math.floor(next() * 8))), later(DAY));
-      if (end === "part") refund(Math.round(depositCents / 4));
-    });
+      const refund = async (cents: number) => { await note(db, id, "refund_asked", "owner", { amount: cents }, later(3 * DAY)); await event("refund.updated", { id: `re_demo_${payment}`, amount: cents, payment_intent: intent, status: "succeeded" }); };
+      if (end === "refunded") return await refund(depositCents);
+      await schedule(db, id, dateOf(addDays(new Date(clock), 9 + Math.floor(next() * 8))), later(DAY));
+      if (end === "part") await refund(Math.round(depositCents / 4));
+    })();
 
     const first = atWork(addDays(now, -5)), change = atWork(addDays(now, -3)), second = new Date(Math.min(atWork(addDays(now, -1.5)).getTime(), now.getTime() - 600_000));
-    const id = createQuote(db, workspaceId, { name: "Dana Whitfield", email: "dana.whitfield@example.com", phone: "(614) 555-0118", address: "418 Larkspur Court, Westerville, OH" }, "New roof on the house", first, 1047, true);
+    const id = await createQuote(db, workspaceId, { name: "Dana Whitfield", email: "dana.whitfield@example.com", phone: "(614) 555-0118", address: "418 Larkspur Court, Westerville, OH" }, "New roof on the house", first, 1047, true);
     const endsAt = endOfDay(dateOf(addDays(now, 20)));
-    saveDraft(db, id, { ...HERO, lines: HERO.lines.filter((one) => one !== SKYLIGHT), endsAt }, first);
-    sendDraft(db, id, first);
-    const token = makeLink(db, id, first);
-    countVisit(db, token, atWork(addDays(first, 0.1)));
-    ask(db, token, "change", "The bathroom skylight leaks too. Can you add a price for a new one, so we can decide?", change);
-    saveDraft(db, id, { ...HERO, endsAt }, second);
-    answer(db, id, "Good idea, it's cheaper while we are up there. The new version has it as an option.", second);
-    sendDraft(db, id, new Date(second.getTime() + 60_000));
-    db.run("DELETE FROM link WHERE quote_id = ?", id);
+    await saveDraft(db, id, { ...HERO, lines: HERO.lines.filter((one) => one !== SKYLIGHT), endsAt }, first);
+    await sendDraft(db, id, first);
+    const token = await makeLink(db, id, first);
+    await countVisit(db, token, atWork(addDays(first, 0.1)));
+    await ask(db, token, "change", "The bathroom skylight leaks too. Can you add a price for a new one, so we can decide?", change);
+    await saveDraft(db, id, { ...HERO, endsAt }, second);
+    await answer(db, id, "Good idea, it's cheaper while we are up there. The new version has it as an option.", second);
+    await sendDraft(db, id, new Date(second.getTime() + 60_000));
+    await db.run("DELETE FROM link WHERE quote_id = ?", id);
     return id;
   });
 }

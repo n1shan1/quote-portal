@@ -1,9 +1,12 @@
-/**
+/** The tables are the same in SQLite and Postgres. The rules that need triggers are written once for each. */
+export type Schema = { tables: string; fileRules: string; postgresRules: string };
+
+/*
  * The rules that must hold whatever the code above does live here, in the database:
  * a sent version can't be changed, an acceptance can't be edited, a quote has one
  * open version, one acceptance and one deposit that counts.
  */
-export const SCHEMA = /* sql */ `
+const TABLES = /* sql */ `
 CREATE TABLE IF NOT EXISTS workspace (
   id TEXT PRIMARY KEY,
   owner_hash TEXT NOT NULL UNIQUE,
@@ -96,7 +99,8 @@ CREATE TABLE IF NOT EXISTS acceptance (
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS payment (
-  id TEXT PRIMARY KEY,
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
   quote_id TEXT NOT NULL REFERENCES quote ON DELETE CASCADE,
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   currency TEXT NOT NULL,
@@ -117,7 +121,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_deposit ON payment (quote_id) WHERE status
 
 CREATE TABLE IF NOT EXISTS refund (
   id TEXT PRIMARY KEY,
-  payment_id TEXT NOT NULL REFERENCES payment ON DELETE CASCADE,
+  payment_id TEXT NOT NULL REFERENCES payment (id) ON DELETE CASCADE,
   provider_id TEXT UNIQUE,
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   status TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed')),
@@ -141,7 +145,8 @@ CREATE TABLE IF NOT EXISTS job (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS message (
-  id TEXT PRIMARY KEY,
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
   quote_id TEXT NOT NULL REFERENCES quote ON DELETE CASCADE,
   sender TEXT NOT NULL CHECK (sender IN ('customer', 'owner')),
   kind TEXT NOT NULL CHECK (kind IN ('question', 'change', 'answer')),
@@ -151,7 +156,8 @@ CREATE TABLE IF NOT EXISTS message (
 CREATE INDEX IF NOT EXISTS message_quote ON message (quote_id, at);
 
 CREATE TABLE IF NOT EXISTS outbox (
-  id TEXT PRIMARY KEY,
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
   quote_id TEXT NOT NULL REFERENCES quote ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN ('quote', 'reminder', 'answer', 'receipt', 'refund')),
   body TEXT NOT NULL,
@@ -170,7 +176,9 @@ CREATE TABLE IF NOT EXISTS activity (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS activity_quote ON activity (quote_id, seq);
 CREATE INDEX IF NOT EXISTS activity_workspace ON activity (workspace_id, seq);
+`;
 
+const FILE_RULES = /* sql */ `
 -- A version is open for changes only while it is a draft.
 CREATE TRIGGER IF NOT EXISTS version_locked BEFORE UPDATE OF quote_id, number, scope, exclusions, deposit_percent, ends_at, created_at ON version
   WHEN old.state <> 'draft' BEGIN SELECT RAISE(ABORT, 'locked: this version was sent'); END;
@@ -193,3 +201,36 @@ CREATE TRIGGER IF NOT EXISTS acceptance_kept BEFORE DELETE ON acceptance
   WHEN EXISTS (SELECT 1 FROM version WHERE id = old.version_id) AND EXISTS (SELECT 1 FROM quote WHERE id = old.quote_id)
   BEGIN SELECT RAISE(ABORT, 'locked: an acceptance is never deleted'); END;
 `;
+
+const POSTGRES_RULES = /* sql */ `
+CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'locked: %', TG_ARGV[0]; END $$;
+
+-- A version is open for changes only while it is a draft.
+CREATE TRIGGER version_locked BEFORE UPDATE OF quote_id, number, scope, exclusions, deposit_percent, ends_at, created_at ON version
+  FOR EACH ROW WHEN (old.state <> 'draft') EXECUTE FUNCTION refuse('this version was sent');
+CREATE TRIGGER version_steps BEFORE UPDATE OF state ON version
+  FOR EACH ROW WHEN (NOT ((old.state = 'draft' AND new.state = 'sent') OR (old.state = 'sent' AND new.state IN ('replaced', 'accepted'))))
+  EXECUTE FUNCTION refuse('this version is finished');
+
+-- While a whole workspace is deleted, its version is already gone and the lookup finds nothing.
+CREATE FUNCTION needs_state() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE one record;
+BEGIN
+  IF TG_OP = 'INSERT' THEN one := new; ELSE one := old; END IF;
+  IF (SELECT state FROM version WHERE id = one.version_id) <> TG_ARGV[0] THEN RAISE EXCEPTION 'locked: %', TG_ARGV[1]; END IF;
+  IF TG_OP = 'DELETE' THEN RETURN old; END IF;
+  RETURN new;
+END $$;
+CREATE TRIGGER line_locked BEFORE INSERT OR UPDATE OR DELETE ON line FOR EACH ROW EXECUTE FUNCTION needs_state('draft', 'this version was sent');
+CREATE TRIGGER choice_locked BEFORE INSERT OR DELETE ON choice FOR EACH ROW EXECUTE FUNCTION needs_state('sent', 'this version takes no choices');
+
+CREATE TRIGGER acceptance_locked BEFORE UPDATE ON acceptance FOR EACH ROW EXECUTE FUNCTION refuse('an acceptance never changes');
+CREATE FUNCTION keep_acceptance() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM version WHERE id = old.version_id) AND EXISTS (SELECT 1 FROM quote WHERE id = old.quote_id) THEN RAISE EXCEPTION 'locked: an acceptance is never deleted'; END IF;
+  RETURN old;
+END $$;
+CREATE TRIGGER acceptance_kept BEFORE DELETE ON acceptance FOR EACH ROW EXECUTE FUNCTION keep_acceptance();
+`;
+
+export const SCHEMA: Schema = { tables: TABLES, fileRules: FILE_RULES, postgresRules: POSTGRES_RULES };

@@ -13,19 +13,19 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => new FormData());
   const side = String(form.get("as")), again = form.get("again") === "1", now = new Date();
   const cookies = request.headers.get("cookie") ?? "", mine = new RegExp(`${OWNER}=([\\w-]{43})`).exec(cookies)?.[1];
-  let workspace = again ? undefined : workspaceOf(db(), mine, now)?.id, owner = mine ?? "";
-  const star = () => db().one<{ id: string }>("SELECT id FROM quote WHERE workspace_id = ? AND star = 1", workspace!)?.id;
-  let quote = workspace && star();
+  let workspace = again ? undefined : (await workspaceOf(db(), mine, now))?.id, owner = mine ?? "";
+  const star = async () => (await db().one<{ id: string }>("SELECT id FROM quote WHERE workspace_id = ? AND star = 1", workspace!))?.id;
+  let quote = workspace && await star();
   // Whoever wants to be the customer again gets a quote that isn't accepted yet.
-  if (!quote || (side !== "owner" && acceptanceOf(db(), quote))) {
-    const demo = startDemo(db(), await visitorAddress(), now);
+  if (!quote || (side !== "owner" && await acceptanceOf(db(), quote))) {
+    const demo = await startDemo(db(), await visitorAddress(), now);
     if (!demo) return go("/?busy=1#try");
     ({ workspaceId: workspace, owner, quoteId: quote } = demo);
   }
   let answer: NextResponse;
   if (side === "owner") answer = go("/owner");
   else {
-    const token = makeLink(db(), quote, now);
+    const token = await makeLink(db(), quote, now);
     // Side by side needs the link once more. Stripe's own page can't be shown inside another one.
     answer = go(side === "both" && !usesStripe() ? "/try" : `/q/${token}`);
     answer.cookies.set(BACK, token, cookie(86_400));

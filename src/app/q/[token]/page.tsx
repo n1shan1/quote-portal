@@ -13,25 +13,25 @@ import { inFrame, visitorWorkspace } from "@/lib/session";
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ from?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const link = openLink(db(), (await params).token, new Date());
-  const quote = link.ok && findQuote(db(), link.quoteId);
+  const link = await openLink(db(), (await params).token, new Date());
+  const quote = link.ok && await findQuote(db(), link.quoteId);
   // The preview in a messaging app shows this title, so it names nobody.
   return { title: quote ? `Your quote: ${quote.title}` : "Quote", robots: { index: false, follow: false } };
 }
 
 export default async function QuotePage({ params, searchParams }: Props) {
-  const { token } = await params, { from } = await searchParams, now = new Date(), link = openLink(db(), token, now);
+  const { token } = await params, { from } = await searchParams, now = new Date(), link = await openLink(db(), token, now);
   if (!link.ok) {
     if (link.reason !== "ended") notFound();
     return <LinkProblem ended />;
   }
-  const quote = findQuote(db(), link.quoteId)!, version = currentVersion(db(), quote.id)!, facts = factsOf(db(), quote.id);
-  const accepted = acceptanceOf(db(), quote.id), last = paymentsOf(db(), quote.id).find((payment) => !payment.extra);
+  const quote = (await findQuote(db(), link.quoteId))!, version = (await currentVersion(db(), quote.id))!, facts = await factsOf(db(), quote.id);
+  const accepted = await acceptanceOf(db(), quote.id), last = (await paymentsOf(db(), quote.id)).find((payment) => !payment.extra);
   const workspace = await visitorWorkspace();
   return <>
     {workspace?.id === quote.workspaceId && !(await inFrame()) && <DemoBar side="customer" quoteId={quote.id} />}
     <Sheet
-      key={version.id} token={token} pulse={`${version.id}/${customerPulse(db(), quote.id)}`}
+      key={version.id} token={token} pulse={`${version.id}/${await customerPulse(db(), quote.id)}`}
       quote={{ number: quote.number, title: quote.title, customer: quote.customer.name, address: quote.customer.address }}
       version={{ id: version.id, number: version.number, scope: version.scope, exclusions: version.exclusions, depositPercent: version.depositPercent, endsAt: version.endsAt, lines: version.lines, chosen: version.chosen }}
       state={accepted ? "accepted" : quote.closedAt ? "closed" : new Date(version.endsAt) <= now ? "ended" : "open"}
@@ -41,7 +41,7 @@ export default async function QuotePage({ params, searchParams }: Props) {
         failure: last?.failure ?? null, refunded: facts.refundedCents, back: from === "back",
       }}
       startsOn={facts.job === "scheduled" ? facts.startsOn : null} jobCancelled={facts.job === "cancelled"}
-      messages={messagesOf(db(), quote.id)} simulated={!usesStripe()}
+      messages={await messagesOf(db(), quote.id)} simulated={!usesStripe()}
     />
   </>;
 }

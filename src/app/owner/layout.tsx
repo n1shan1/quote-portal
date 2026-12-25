@@ -19,6 +19,6 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
       <header className="owner-head"><Link href="/owner"><strong>{COMPANY.name}</strong></Link><nav aria-label="Main"><Link href="/owner">Quotes</Link><Link className="button small wood" href="/owner/new">New quote</Link></nav></header>
       <main id="main">{children}</main>
     </div>
-    <Live address="/owner/pulse" known={String(pulse(db(), workspace.id))} />
+    <Live address="/owner/pulse" known={String(await pulse(db(), workspace.id))} />
   </>;
 }

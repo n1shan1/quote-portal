@@ -16,7 +16,7 @@ A recording of 46 seconds is in [docs/media/demo.webm](docs/media/demo.webm). Th
 
 ## Run it
 
-Node 26 or later. There is no database server, no account and no key.
+Node 26 or later. There is no database server, no account and no key: on your computer, the database is a file. With `DATABASE_URL`, the app uses Postgres instead.
 
 ```bash
 npm install
@@ -28,7 +28,8 @@ Open http://localhost:3020.
 | Command | What it does |
 | --- | --- |
 | `npm run typecheck`, `npm run lint` | Types and lint |
-| `npm test` | Unit tests |
+| `npm test` | Unit tests, on SQLite |
+| `TEST_DATABASE_URL=… npm test` | The same tests on Postgres. The name of the database must contain "test" |
 | `npm run test:e2e` | Builds, then runs the browser tests on port 3140 |
 | `npm run pictures`, `npm run record` | Takes the pictures and the recording again, from the built app |
 
@@ -51,7 +52,7 @@ Each visitor gets an office of their own with 24 quotes from the last 90 days. I
 flowchart LR
   phone["Customer's page<br/>/q/token"] -- "options, name" --> rules
   office["Owner's page<br/>/owner"] -- "versions, answers, refunds" --> rules
-  rules["Rules in src/lib<br/>totals, versions, acceptance"] <--> db[("SQLite")]
+  rules["Rules in src/lib<br/>totals, versions, acceptance"] <--> db[("Postgres online<br/>SQLite on your computer")]
   rules -- "amount from the acceptance" --> pay["Payment page<br/>simulated, or Stripe"]
   phone -- "card" --> pay
   pay -- "signed event" --> hook["/api/stripe/webhook"]
@@ -60,7 +61,9 @@ flowchart LR
 ```
 
 - **Next.js 16, React 19, plain CSS and Zod.** No other runtime packages. The stick, the PDF files and the Stripe client are written for this project.
-- **SQLite through `node:sqlite`**, which comes with Node. In Node 26 it is a release candidate, so it isn't marked stable yet.
+- **Postgres online, SQLite on your computer.** The tables are written once in `src/lib/schema.ts`. Only the triggers exist twice. The unit tests run on both, so a difference shows up before a visitor finds it.
+- **Transactions on Postgres are serializable.** When two get in each other's way, one starts again. That is why a transaction only reads and writes, and never calls anybody.
+- **A demo is prepared in memory.** 90 days of invented work are more than a thousand small steps. They run in an SQLite database in memory, and the result goes to Postgres in about 30 statements.
 - **The customer's page works without JavaScript**, from the options to the receipt. Only the quote editor of the owner needs it.
 
 ### What the server never takes from the browser
@@ -81,7 +84,7 @@ On an Apple M2 with a production build, 25 December 2026:
 
 | Check | Result |
 | --- | --- |
-| Unit tests | 122 pass |
+| Unit tests | 124 pass on SQLite, the same 124 on Postgres |
 | Browser tests | 70 pass: every page at 360, 768 and 1440 px with axe, the whole way by keyboard, without JavaScript, with less motion and with the processor slowed six times, and every attack from the first page. 7 more are skipped, because they are meant for the other screen size |
 | Largest paint, simulated phone | 0.8 s on the first page and on a quote (middle of three runs, 1.6 Mbit/s, processor slowed four times, server on the same computer) |
 | Layout shift | 0.006 on the first page, 0 on a quote |
@@ -99,9 +102,8 @@ Not measured or tried: real phones, Safari and Firefox, screen readers by ear, m
 - **No change after acceptance.** Extra work gets a new quote. A client may want change orders instead.
 - **Refunds count once the payment company confirms them.** Until then the page says that the money is on its way back.
 
-## Before it can go online
+## Before real customers can use it
 
-- **The database is a file.** On Vercel it does not work, not even for a demo: pages and route handlers run as separate functions with a temporary disk each, so a quote made by one can't be found by the other. Tried on 25 December 2026. It needs one server with a disk that stays. Hosts that start a new copy for each visit, such as Vercel, lose it. `src/lib/db.ts` is the only file that knows SQLite, but its calls are synchronous. A hosted Postgres would need `await` in every rule, and the triggers in its own dialect.
 - **There is no login.** The owner's cookie stands where a login belongs (`src/lib/session.ts`).
 - **Stripe has to be tried.** Put a test key and a webhook secret into the environment, point Stripe to `/api/stripe/webhook`, and go through paid, declined, late and refunded. Live keys are refused by the code.
 - **The limit on new demos goes by address.** Behind a proxy, `CLIENT_IP_HEADER` must name the header that the proxy sets. Without one, all visitors share the limit of 20 an hour.
