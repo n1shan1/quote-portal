@@ -90,6 +90,13 @@ const PEOPLE: [string, string, string, Kind, number, number, End][] = [
   ["Kenji Ito", "19 Fallow Field, Worthington, OH", "Porch roof after the storm", "storm", 2, 0, "draft"],
 ];
 
+/** Moves a moment into the working day in Ohio: nobody plans roofs at midnight. */
+function atWork(at: Date): Date {
+  const morning = Date.parse(`${dateOf(at)}T13:00:00Z`), after = at.getTime() - morning;
+  if (after < 0) return new Date(morning + (at.getTime() % 3_600_000));
+  return after < 10 * 3_600_000 ? at : new Date(morning + DAY + (at.getTime() % 3_600_000));
+}
+
 /** Fills a new workspace with 90 days of work, through the same functions that visitors use. Returns the quote of the story. */
 export function seed(db: Db, workspaceId: string, now: Date): string {
   return db.tx(() => {
@@ -99,7 +106,7 @@ export function seed(db: Db, workspaceId: string, now: Date): string {
       // Office hours in Ohio, whatever the time is now.
       const start = new Date(Math.min(Date.parse(`${dateOf(addDays(now, -daysAgo))}T14:00:00Z`) + minutes(Math.floor(next() * 300)), now.getTime() - minutes(90 + index)));
       let clock = start.getTime();
-      const later = (ms: number) => new Date((clock = Math.min(clock + ms, now.getTime() - minutes(5))));
+      const later = (ms: number) => new Date((clock = Math.max(clock, Math.min(atWork(new Date(clock + ms)).getTime(), now.getTime() - minutes(5)))));
       const customer = { name, address, phone: `(614) 555-01${String(43 + index)}`, email: `${name.toLowerCase().replace(" ", ".")}@example.com` };
       const id = createQuote(db, workspaceId, customer, title, start, 1024 + index);
       const good = end === "ending" ? 2 : end === "ended" || end === "closed" ? -daysAgo + 14 : 21 - Math.min(daysAgo, 12);
@@ -136,13 +143,13 @@ export function seed(db: Db, workspaceId: string, now: Date): string {
       if (end === "part") refund(Math.round(depositCents / 4));
     });
 
-    const first = addDays(now, -4), change = addDays(now, -3), second = addDays(now, -1);
+    const first = atWork(addDays(now, -5)), change = atWork(addDays(now, -3)), second = new Date(Math.min(atWork(addDays(now, -1.5)).getTime(), now.getTime() - 600_000));
     const id = createQuote(db, workspaceId, { name: "Dana Whitfield", email: "dana.whitfield@example.com", phone: "(614) 555-0118", address: "418 Larkspur Court, Westerville, OH" }, "New roof on the house", first, 1047, true);
     const endsAt = endOfDay(dateOf(addDays(now, 20)));
     saveDraft(db, id, { ...HERO, lines: HERO.lines.filter((one) => one !== SKYLIGHT), endsAt }, first);
     sendDraft(db, id, first);
     const token = makeLink(db, id, first);
-    countVisit(db, token, addDays(first, 0.1));
+    countVisit(db, token, atWork(addDays(first, 0.1)));
     ask(db, token, "change", "The bathroom skylight leaks too. Can you add a price for a new one, so we can decide?", change);
     saveDraft(db, id, { ...HERO, endsAt }, second);
     answer(db, id, "Good idea, it's cheaper while we are up there. The new version has it as an option.", second);

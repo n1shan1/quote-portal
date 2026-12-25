@@ -1,0 +1,20 @@
+.stick {
+  width: 100%; height: auto; overflow: visible;
+  & .half { transition: transform 900ms var(--ease-out); }
+  & .cast { fill: var(--ink); opacity: 0.16; }
+  & .notch { transition: transform 420ms var(--ease-out); }
+  & .cut { transform-box: fill-box; transform-origin: 50% 0; }
+  & .cut { animation: cut 360ms var(--ease-out) backwards; animation-delay: calc(var(--at, 0) * 38ms + var(--wait, 0ms)); }
+  & .chip { opacity: 0; fill: var(--wood-raw); transform-box: fill-box; transform-origin: 50% 50%; animation: chip 620ms var(--ease-out) both; animation-delay: calc(var(--at, 0) * 38ms + var(--wait, 0ms) + 40ms); }
+  & .script { font: 700 21px var(--font-body), sans-serif; fill: var(--bark-edge); }
+  & .air { opacity: 0; transition: opacity 120ms ease; }
+  &[data-split] .air { opacity: 1; }
+  &[data-split] .stock { transform: translateY(-7px) rotate(-0.35deg); }
+  &[data-split] .foil { transform: translateY(var(--apart, 74px)) rotate(0.5deg); }
+}
+@keyframes cut { from { transform: scaleY(0); } }
+@keyframes chip {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--fly), -58px) rotate(210deg); }
+}

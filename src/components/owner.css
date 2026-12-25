@@ -1,0 +1,76 @@
+.owner { --floor: var(--white); max-width: 76rem; margin: auto; padding: 0 1.25rem 5rem;
+  & h1 { font-size: clamp(2.1rem, 1.6rem + 2.4vw, 3.25rem); } & h2 { font-size: 1.5rem; }
+  & small, & time { font-size: 0.9375rem; color: var(--ink-soft); }
+}
+.owner-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0 2rem;
+  & a:not(.button) { display: inline-block; padding: 0.6rem 0; text-decoration: none; } & nav { display: flex; align-items: center; gap: 1.25rem; } & .button { white-space: nowrap; }
+  @media (max-width: 40rem) { & nav a:not(.button) { display: none; } } }
+.owner-sums { display: flex; flex-wrap: wrap; gap: 0.25rem 2rem; margin: 0.9rem 0 1.75rem; }
+
+/* What needs a hand: ordered by urgency, with the most urgent in the color of the cut. */
+.todo { display: grid; gap: 0.6rem; margin: 1rem 0 3rem;
+  & a { display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 1.25rem; padding: 1rem 1.1rem 0.95rem 1.6rem; background: linear-gradient(var(--edge), var(--edge)) 0 0 / 0.5rem 100% no-repeat, var(--mist); text-decoration: none; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+  & a:active { transform: scale(0.99); }
+  & li { --edge: var(--verdigris-deep); } & li[data-urgent="2"] { --edge: var(--wood-edge); } & li[data-urgent="3"] { --edge: var(--dye); }
+  & strong { font-size: 1.1875rem; } & span, & small { grid-column: 1; } & b { grid-column: 2; grid-row: 1 / span 3; align-self: center; font-size: 1.125rem; }
+  @media (hover: hover) and (pointer: fine) { & a:hover { background-color: var(--verdigris-light); } }
+}
+.rows { margin-top: 1rem; & a { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; align-items: center; padding: 0.85rem 0.25rem; border-top: 1px solid var(--line); text-decoration: none; }
+  & a > span:first-child { display: grid; } & b { text-align: right; } & a > small { text-align: left; }
+  @media (hover: hover) and (pointer: fine) { & a:hover { background: var(--mist); } } }
+.stage { justify-self: start; display: inline-block; padding: 0.15rem 0.6rem; background: var(--mist); font-size: 0.9375rem; font-weight: 700; white-space: nowrap;
+  &[data-stage="paid"], &[data-stage="scheduled"] { background: var(--verdigris); } &[data-stage="accepted"] { background: var(--wood); } &[data-stage="ended"], &[data-stage="closed"] { background: #e6eae8; } &[data-stage="refunded"] { background: #fde5df; } }
+
+.case { display: grid; gap: 2rem 3rem; grid-template-columns: minmax(0, 1fr); }
+.case-head { display: grid; gap: 0.5rem; & a { display: inline-block; padding: 0.4rem 0; } }
+.next { display: grid; gap: 0.6rem; justify-items: start; padding: 1.4rem 1.4rem 1.5rem; background: var(--deep); color: var(--white);
+  & h2 { font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.4rem); } & > p:first-child { color: var(--wood); font-weight: 700; } & summary { padding: 0.6rem 0; cursor: pointer; } & details { width: 100%; }
+  & a:not(.button) { color: var(--wood); padding: 0.6rem 0; } & :focus-visible { outline-color: var(--wood); } & .button { --face: var(--wood); --text: var(--ink); } & .button.quiet { --face: #d7f3ea; }
+  & .field input, & .field textarea { color: var(--ink); }
+  &[data-urgent="0"] { background: var(--verdigris-light); color: var(--ink); & > p:first-child { color: var(--ink-soft); } }
+}
+.pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; }
+.do { display: grid; gap: 0.6rem; justify-items: start; &.wide { width: 100%; & .field { width: 100%; } } &.line { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; & .field { flex: 1 1 11rem; } & .button { min-height: 3.25rem; } & p { flex-basis: 100%; } } }
+.done { padding: 0.6rem 0.9rem; background: var(--verdigris-light); color: var(--ink); font-weight: 700; &:empty { display: none; } }
+
+.timeline { margin-top: 1.25rem; position: relative;
+  &::before { content: ""; position: absolute; inset: 0.5rem auto 1.5rem 0.55rem; width: 0.6rem; background: var(--wood); }
+  & li { position: relative; display: grid; grid-template-columns: 1.7rem 1fr; gap: 1rem; padding-bottom: 1.35rem; overflow-wrap: anywhere; }
+  & i { position: relative; width: 1.7rem; height: 0.95rem; margin-top: 0.3rem; background: linear-gradient(var(--dye-dark) 50%, var(--dye) 50%); clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%, 22% 50%); }
+  & li[data-actor="owner"] i { background: linear-gradient(var(--bark-edge) 50%, var(--bark) 50%); } & li[data-actor="payments"] i { background: linear-gradient(#0a4d44 50%, #17806f 50%); }
+  & strong { font-size: 1.0625rem; } & li[data-tone="good"] strong { background: var(--verdigris); padding: 0.1rem 0.4rem; margin-left: -0.4rem; } & li[data-tone="bad"] strong { color: var(--red); }
+  & li[data-new] { animation: arrive 620ms var(--ease-out); & i { animation: carve 420ms 260ms var(--ease-out) backwards; } }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(-1.5rem); } }
+@keyframes carve { from { clip-path: polygon(0 0, 0 0, 0 50%, 0 100%, 0 100%, 0 50%); } }
+
+.case-side { display: grid; gap: 2.25rem; align-content: start; & section { display: grid; gap: 0.75rem; justify-items: start; } & a:not(.button) { display: inline-block; padding: 0.4rem 0; font-weight: 700; } }
+.case-stick[data-split] { margin-bottom: 9%; }
+.case-total { font-size: 2.75rem; }
+.case-lines { width: 100%; & li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-top: 1px solid var(--line); } & em { margin-left: 0.5rem; padding: 0 0.4rem; background: var(--wood); font-style: normal; font-size: 0.875rem; } }
+.print { font-size: 0.9375rem; color: var(--ink-soft); }
+.refund { width: 100%; & summary { padding: 0.6rem 0; font-weight: 700; cursor: pointer; } }
+.link { width: 100%; display: grid; gap: 0.6rem; padding: 0.9rem; background: var(--wood); & input { width: 100%; min-height: 3rem; padding: 0.5rem 0.7rem; border: 2px solid var(--ink); background: var(--white); } & div { display: flex; gap: 1.25rem; align-items: center; } }
+.outbox { width: 100%; display: grid; gap: 0.6rem; & li { padding: 0.8rem 1rem; background: var(--mist); overflow-wrap: anywhere; } }
+
+.draft { display: grid; gap: 2.5rem; margin-top: 1.75rem;
+  & fieldset { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; } & legend { font: 400 1.6rem/1.1 var(--display); padding: 0 0 0.9rem; }
+}
+.draft-lines { & ol { display: grid; gap: 0.75rem; }
+  & li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: end; padding: 1rem; background: var(--mist); &[data-optional] { background: #fbf1d8; } }
+  & .name, & .detail { grid-column: 1 / -1; } & .field { font-size: 0.9375rem; } & .field input { min-height: 2.9rem; font-size: 1rem; }
+}
+.draft-sum { align-self: center; font-size: 1.125rem; }
+.check { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; cursor: pointer; & input { width: 1.4rem; height: 1.4rem; accent-color: var(--ink); } }
+.remove { justify-self: end; min-height: 2.75rem; padding: 0.5rem 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; &:disabled { color: #5d7670; cursor: default; text-decoration: none; } }
+.draft-end { display: grid; gap: 0.9rem; justify-items: start; & > p:first-child strong { font: 400 2rem/1 var(--display); } }
+
+@media (min-width: 48rem) {
+  .rows a { grid-template-columns: 1fr 13.5rem 7rem 6rem; }
+  .draft fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); & .full, &.draft-lines > * { grid-column: 1 / -1; } }
+  .draft-lines li { grid-template-columns: 2fr 0.8fr 0.8fr 1fr 5.5rem; & .name { grid-column: 1 / 2; grid-row: 1; } & .detail { grid-column: 1 / 2; grid-row: 2; } & .check { grid-column: 2 / 4; } & .remove { grid-column: 4 / 6; } & .draft-sum { text-align: right; align-self: end; padding-bottom: 0.65rem; } }
+}
+@media (min-width: 62rem) {
+  .case { grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto auto 1fr; }
+  .case-head { grid-column: 1; } .next { grid-column: 1; } .case-main { grid-column: 1; } .case-side { grid-column: 2; grid-row: 1 / span 3; }
+}

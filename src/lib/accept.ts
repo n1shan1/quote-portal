@@ -2,9 +2,10 @@ import { createHash } from "node:crypto";
 import type { Db } from "./db";
 import { COMPANY } from "./company";
 import { lineCents, totals } from "./money";
-import { ACCEPTED_LINK_DAYS, consentText, currentVersion, findQuote, note, openLink, openOffer, type Quote, readChoice, type Refusal, refuse, saveChoice, type Version } from "./quotes";
+import { ACCEPTED_LINK_DAYS, currentVersion, findQuote, note, openLink, openOffer, type Quote, readChoice, type Refusal, refuse, saveChoice, type Version } from "./quotes";
 import { addDays } from "./time";
 import { newId } from "./tokens";
+import { consentText } from "./words";
 
 export type Acceptance = { id: string; quoteId: string; versionId: string; name: string; consent: string; acceptedAt: string; totalCents: number; depositCents: number; record: string; fingerprint: string };
 

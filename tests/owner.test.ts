@@ -36,6 +36,14 @@ describe("the owner sees what to do next", () => {
     sendDraft(quote.db, quote.quoteId, at(9));
     expect(todo(quote, at(10)).todo).toBeNull();
   });
+  test("a new version starts the clock again", () => {
+    const quote = sentQuote();
+    countVisit(quote.db, quote.token, at(5));
+    saveDraft(quote.db, quote.quoteId, DRAFT, addDays(NOW, 5));
+    sendDraft(quote.db, quote.quoteId, addDays(NOW, 5));
+    expect(todo(quote, addDays(NOW, 6))).toMatchObject({ todo: null, title: "Wait until they open it" });
+    expect(todo(quote, addDays(NOW, 7.5))).toMatchObject({ todo: "remind", why: "Nobody has opened it in 2 days." });
+  });
   test("an accepted quote waits for its deposit", () => {
     const quote = sentQuote();
     yes(quote);
@@ -98,6 +106,12 @@ describe("the demo office", () => {
       const times = timeline(db, quote.id).map((entry) => entry.at);
       expect(times, quote.title).toEqual([...times].sort().reverse());
     }
+  });
+  test("happens in office hours, except what was minutes ago", () => {
+    const { db } = demo();
+    const hours = db.all<{ at: string }>("SELECT at FROM activity WHERE at < ?", addDays(NOW, -1).toISOString()).map(({ at: when }) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(when))));
+    expect(Math.min(...hours)).toBeGreaterThanOrEqual(8);
+    expect(Math.max(...hours)).toBeLessThan(20);
   });
   test("uses only example addresses and invented phone numbers", () => {
     const { db } = demo();

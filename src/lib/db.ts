@@ -27,8 +27,12 @@ export function open(path: string, schema = SCHEMA): Db {
   };
   let inside = false;
   return {
-    one: <T>(sql: string, ...values: SQLInputValue[]) => statement(sql).get(...values) as T | undefined,
-    all: <T>(sql: string, ...values: SQLInputValue[]) => statement(sql).all(...values) as T[],
+    // SQLite's rows have no prototype, and React refuses to send such objects to the browser.
+    one<T>(sql: string, ...values: SQLInputValue[]) {
+      const row = statement(sql).get(...values);
+      return row && ({ ...row } as T);
+    },
+    all: <T>(sql: string, ...values: SQLInputValue[]) => statement(sql).all(...values).map((row) => ({ ...row }) as T),
     run: (sql, ...values) => Number(statement(sql).run(...values).changes),
     tx(work) {
       if (inside) return work();

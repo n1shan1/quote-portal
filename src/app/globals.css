@@ -1,0 +1,82 @@
+:root {
+  --verdigris: #8fdcc4;
+  --verdigris-light: #d7f3ea;
+  --verdigris-deep: #6cc5aa;
+  --ink: #0c2f2a;
+  --ink-soft: #3a5a54;
+  --deep: #0b3d37;
+  --white: #ffffff;
+  --mist: #eef7f4;
+  --line: #bcd6ce;
+  --wood: #f6dfae;
+  --wood-edge: #d9a65c;
+  --wood-raw: #fcefcd;
+  --bark: #7a3a26;
+  --bark-edge: #542416;
+  --dye: #e23a1e;
+  --dye-dark: #a51f10;
+  --red: #b92a12;
+  --floor: var(--white);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --display: var(--font-display), "Arial Black", sans-serif;
+  interpolate-size: allow-keywords;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 1.5rem; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { margin: 0; font: 400 1.0625rem/1.5 var(--font-body), system-ui, sans-serif; color: var(--ink); background: var(--white); font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, .display { font-family: var(--display); font-weight: 400; line-height: 1.02; letter-spacing: -0.015em; text-wrap: balance; }
+h3 { font-size: 1.125rem; font-weight: 700; line-height: 1.25; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: 0.2em; }
+svg { display: block; }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.dark :focus-visible, .dark:focus-visible { outline-color: var(--wood); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 1rem; top: -5rem; z-index: 50; padding: 0.8rem 1.2rem; background: var(--ink); color: var(--white); &:focus { top: 1rem; } }
+
+/* A button is a piece of wood with one notch cut into its edge. The cut gets deeper under the finger. */
+.button {
+  --cut: 0.5rem; --face: var(--ink); --text: var(--white);
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  min-height: 3.25rem; padding: 0.85rem 1.5rem 0.75rem; border: 0; background: none; color: var(--text);
+  font-weight: 700; font-size: 1.0625rem; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+  &::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; background: var(--face);
+    clip-path: polygon(0 0, 1.1rem 0, 1.6rem var(--cut), 2.1rem 0, 100% 0, 100% 100%, 0 100%);
+    transition: clip-path 160ms var(--ease-out), background-color 160ms ease;
+  }
+  &:active { --cut: 0.85rem; transform: translateY(2px); }
+  &.red { --face: var(--red); }
+  &.wood { --face: var(--wood); --text: var(--ink); }
+  &.quiet { --face: var(--verdigris-light); --text: var(--ink); }
+  &.small { min-height: 2.75rem; padding: 0.65rem 1.1rem 0.55rem; font-size: 1rem; }
+  &:disabled { cursor: default; --face: #5d7670; --text: var(--white); }
+  @media (hover: hover) and (pointer: fine) { &:hover:not(:disabled) { --cut: 0.7rem; } &:hover::before { filter: brightness(1.12); } }
+}
+
+.field { display: grid; gap: 0.35rem; font-weight: 700;
+  & input, & textarea, & select {
+    width: 100%; min-height: 3.25rem; padding: 0.75rem 0.9rem; border: 2px solid var(--ink); border-radius: 0; background: var(--white); font-weight: 400;
+    &::placeholder { color: #5b746e; }
+    &[aria-invalid="true"] { border-color: var(--red); }
+  }
+  & textarea { min-height: 6rem; resize: vertical; }
+  & small { font-weight: 400; color: var(--ink-soft); font-size: 0.9375rem; }
+}
+.problem { padding: 0.8rem 1rem; background: #fde5df; color: #7d1a09; font-weight: 700; border-left: 6px solid var(--dye); &:empty { display: none; } }
+
+.foot { padding: 2.5rem 1.25rem 3rem; background: var(--ink); color: #d5ebe4; font-size: 1rem;
+  & > div { max-width: 74rem; margin: auto; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; align-items: baseline; justify-content: space-between; }
+  & a { display: inline-block; padding: 0.6rem 0; margin-right: 1.25rem; }
+  & strong { color: var(--wood); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}

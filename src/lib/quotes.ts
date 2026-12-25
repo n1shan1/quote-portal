@@ -1,10 +1,10 @@
 import type { Db } from "./db";
 import { COMPANY } from "./company";
-import { type PricedLine, shortMoney, totals } from "./money";
+import { totals } from "./money";
 import { addDays, showDay } from "./time";
 import { hashToken, looksLikeToken, newId, newToken } from "./tokens";
+import type { Line, Message } from "./words";
 
-export type Line = PricedLine & { position: number; name: string; detail: string; unit: string };
 export type Version = {
   id: string; quoteId: string; number: number; state: "draft" | "sent" | "replaced" | "accepted";
   scope: string; exclusions: string[]; depositPercent: number; endsAt: string; createdAt: string; sentAt: string | null;
@@ -229,9 +229,5 @@ export function answer(db: Db, quoteId: string, body: string, now: Date): { ok: 
   });
 }
 
-export type Message = { id: string; sender: "customer" | "owner"; kind: "question" | "change" | "answer"; body: string; at: string };
 export const messagesOf = (db: Db, quoteId: string) => db.all<Message>("SELECT id, sender, kind, body, at FROM message WHERE quote_id = ? ORDER BY at, rowid", quoteId);
 
-/** The sentence next to the checkbox. The browser shows it, the server writes it into the record. */
-export const consentText = (quote: number, version: number, total: number, deposit: number) =>
-  `I accept version ${version} of quote ${quote} from ${COMPANY.name} for ${shortMoney(total)}, with a deposit of ${shortMoney(deposit)}. Typing my name here counts as my signature.`;

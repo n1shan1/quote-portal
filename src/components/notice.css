@@ -1,0 +1,2 @@
+.notice { --floor: var(--verdigris); min-height: 100svh; display: grid; align-content: center; justify-items: start; gap: 1.25rem; padding: 2rem max(1.25rem, 50vw - 26rem); background: var(--floor);
+  & h1 { font-size: clamp(2.4rem, 1.6rem + 4vw, 4.5rem); } & p { font-size: 1.1875rem; max-width: 36rem; } & a { font-weight: 700; } }

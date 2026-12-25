@@ -1,5 +1,5 @@
 import { shortMoney } from "./money";
-import { DAY, showShortDay } from "./time";
+import { DAY, dateOf, showShortDay } from "./time";
 
 /** Everything that decides what the owner should do, in one flat record. */
 export type Facts = {
@@ -57,11 +57,11 @@ export function nextAction(facts: Facts, now: Date): NextAction {
     case "paid": return facts.refundPending
       ? wait("Wait for the refund", "The bank is working on it.")
       : { todo: "schedule", title: "Schedule the job", why: "The deposit is in. Agree on a start day.", urgent: 3 };
-    case "scheduled": return wait("Nothing to do", `The job starts ${showShortDay(`${facts.startsOn}T12:00:00Z`)}.`);
+    case "scheduled": return wait("Nothing to do", `The job ${facts.startsOn! < dateOf(now) ? "started" : "starts"} ${showShortDay(`${facts.startsOn}T12:00:00Z`)}.`);
     case "refunded": return wait("Nothing to do", "The deposit went back to the customer, and the job is cancelled.");
     case "accepted": {
       if (facts.payStatus === "processing") return wait("Wait for the bank", "The payment was started and takes a few days with this method.");
-      const quiet = since(facts.remindedAt ?? facts.acceptedAt);
+      const quiet = since((facts.remindedAt ?? "") > facts.acceptedAt! ? facts.remindedAt : facts.acceptedAt);
       if (facts.payFailure && quiet > DAY / 4) return { todo: "remind_deposit", title: "Help with the deposit", why: `${facts.payFailure} The customer may need another way to pay.`, urgent: 2 };
       if (facts.payFailure) return wait("Give it a moment", `${facts.payFailure} The customer can try another one.`);
       if (quiet > DAY && facts.reminders < REMINDERS) return { todo: "remind_deposit", title: "Ask for the deposit", why: `They accepted ${days(facts.acceptedAt)} ago and haven't paid the ${shortMoney(facts.depositCents ?? 0)} yet.`, urgent: 2 };
@@ -71,7 +71,7 @@ export function nextAction(facts: Facts, now: Date): NextAction {
     case "ended": return { todo: "renew", title: "Send a fresh version", why: `The quote ended ${days(facts.endsAt) === "0 days" ? "today" : `${days(facts.endsAt)} ago`} without an answer. Renew it or close it.`, urgent: 1 };
     default: {
       const left = Date.parse(facts.endsAt!) - now.getTime();
-      const quiet = since(facts.remindedAt ?? facts.lastCustomerAt ?? facts.sentAt);
+      const quiet = since([facts.remindedAt, facts.lastCustomerAt, facts.sentAt].reduce((latest, at) => ((at ?? "") > (latest ?? "") ? at : latest)));
       if (quiet > REMIND_AFTER && facts.reminders < REMINDERS) {
         if (left < 3 * DAY) return { todo: "remind", title: "Remind them before it ends", why: `The last day is ${showShortDay(facts.endsAt!)}.`, urgent: 2 };
         return facts.openedAt

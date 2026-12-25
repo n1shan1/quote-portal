@@ -48,7 +48,7 @@ export function quotePdf(quote: Quote, version: Version, acceptance?: Acceptance
     const { size = 10, color, x = LEFT, room = ROOM } = options;
     for (const line of wrap(text, size, room)) { need(size + 4); pdf.text(line, x, y, { size, color }); y += size + 4; }
   };
-  const heading = (text: string) => { need(50); y += 12; pdf.text(text, LEFT, y, { size: 12, font: "bold" }); y += 17; };
+  const heading = (text: string) => { need(58); y += 18; pdf.text(text, LEFT, y, { size: 12, font: "bold" }); y += 17; };
 
   pdf.text(quote.customer.name, LEFT, y, { font: "bold" }); y += 14;
   paragraph(quote.customer.address);

@@ -1,0 +1,4 @@
+.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 0 1rem; padding: 0.2rem 1.25rem; background: var(--ink); color: var(--white); font-size: 0.9375rem; line-height: 1.25;
+  & a, & button { display: inline-block; min-height: 2.75rem; padding: 0.75rem 0; border: 0; background: none; color: var(--wood); font-weight: 700; text-align: right; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+  & :focus-visible { outline-color: var(--wood); } }
+@media (min-width: 64rem) { .demo-bar + .sheet .sheet-top { height: calc(100svh - 3.15rem); } }
